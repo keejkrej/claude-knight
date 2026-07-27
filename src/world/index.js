@@ -872,22 +872,52 @@ export class WorldSystem {
     shrineStone.emissive.setHex(0x1b3032);
     shrineStone.emissiveIntensity = 0.38;
     const shrineGeos = [];
-    // Only the left half of the old head survives. Individual voussoirs vary in
-    // size and angle, keeping the ruin low in movement close-ups and avoiding a
-    // perfect portal silhouette around the character.
+    // Only the left half of the old head survives. Separate tapered voussoirs
+    // expose radial joints, so the remnant reads as assembled masonry rather
+    // than one bent branch silhouette.
     const archRadiusX = 1.22;
     const archRadiusY = 0.64;
-    for (const [i, theta] of [
-      Math.PI,
-      Math.PI * (5 / 6),
-      Math.PI * (2 / 3),
-    ].entries()) {
-      const voussoir = new THREE.BoxGeometry(0.72 - i * 0.025, 0.23 + (i % 2) * 0.025, 0.42);
-      voussoir.rotateZ(theta + Math.PI / 2 + (i % 2 ? 0.035 : -0.02));
+    const archAngles = [2.98, 2.68, 2.38, 2.08, 1.78];
+    for (let i = 0; i < archAngles.length; i++) {
+      const theta = archAngles[i];
+      // The centres are 0.30 radians apart. Leave only a hairline joint;
+      // wider gaps turn the surviving arch into a floating staircase.
+      const halfAngle = 0.17;
+      const outerScale = 1;
+      const innerScale = 0.72;
+      const wedge = new THREE.Shape();
+      wedge.moveTo(
+        Math.cos(theta - halfAngle) * archRadiusX * outerScale,
+        Math.sin(theta - halfAngle) * archRadiusY * outerScale
+      );
+      wedge.lineTo(
+        Math.cos(theta) * archRadiusX * (outerScale + 0.035),
+        Math.sin(theta) * archRadiusY * (outerScale + 0.035)
+      );
+      wedge.lineTo(
+        Math.cos(theta + halfAngle) * archRadiusX * outerScale,
+        Math.sin(theta + halfAngle) * archRadiusY * outerScale
+      );
+      wedge.lineTo(
+        Math.cos(theta + halfAngle) * archRadiusX * innerScale,
+        Math.sin(theta + halfAngle) * archRadiusY * innerScale
+      );
+      wedge.lineTo(
+        Math.cos(theta - halfAngle) * archRadiusX * innerScale,
+        Math.sin(theta - halfAngle) * archRadiusY * innerScale
+      );
+      wedge.closePath();
+      const voussoir = new THREE.ExtrudeGeometry(wedge, {
+        depth: 0.36 + (i % 3) * 0.035,
+        bevelEnabled: false,
+        curveSegments: 1,
+        steps: 1,
+      });
+      voussoir.rotateZ([0.012, -0.018, 0.02, -0.012, 0.016][i]);
       voussoir.translate(
-        shrineX + Math.cos(theta) * archRadiusX,
-        shrineSpring + Math.sin(theta) * archRadiusY,
-        -1.52
+        shrineX + (i === archAngles.length - 1 ? 0.07 : 0),
+        shrineSpring - (i === archAngles.length - 1 ? 0.11 : 0),
+        -1.72 + [0.02, -0.04, 0.03, -0.02, 0.01][i]
       );
       shrineGeos.push(voussoir);
     }
