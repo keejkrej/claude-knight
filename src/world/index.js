@@ -53,6 +53,7 @@ export class WorldSystem {
     this._buildHazards(ctx, mats);
     this._buildParallax(ctx, mats);
     this._buildMidgroundCavern();
+    this._buildRoomArches(mats);
     this._buildCombatFossil(mats);
     this._buildForeground(ctx, mats);
     this._buildBenchWaystation(mats);
@@ -496,6 +497,69 @@ export class WorldSystem {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.name = 'midgroundCavern';
     mesh.renderOrder = -20;
+    this.root.add(mesh);
+    this._disposables.push(geometry, material);
+  }
+
+  _buildRoomArches(mats) {
+    // One broken midground arch gives the central traversal room a medium-scale
+    // envelope between its props and distant spires. The open centre preserves
+    // negative space and recession without stamping the motif across the level.
+    const arches = [
+      { x: 31.0, spring: 3.35, rx: 3.25, ry: 2.4, missing: new Set([5]) },
+    ];
+    const geos = [];
+    const wedgeCount = 7;
+    for (let archIndex = 0; archIndex < arches.length; archIndex++) {
+      const arch = arches[archIndex];
+      for (let i = 0; i < wedgeCount; i++) {
+        if (arch.missing.has(i)) continue;
+        const t0 = i / wedgeCount;
+        const t1 = (i + 1) / wedgeCount;
+        const a0 = Math.PI - t0 * Math.PI;
+        const a1 = Math.PI - t1 * Math.PI;
+        const inner = 0.84;
+        const shape = new THREE.Shape();
+        shape.moveTo(arch.x + Math.cos(a0) * arch.rx, arch.spring + Math.sin(a0) * arch.ry);
+        shape.lineTo(arch.x + Math.cos(a1) * arch.rx, arch.spring + Math.sin(a1) * arch.ry);
+        shape.lineTo(arch.x + Math.cos(a1) * arch.rx * inner, arch.spring + Math.sin(a1) * arch.ry * inner);
+        shape.lineTo(arch.x + Math.cos(a0) * arch.rx * inner, arch.spring + Math.sin(a0) * arch.ry * inner);
+        shape.closePath();
+        const wedge = new THREE.ShapeGeometry(shape);
+        wedge.translate(0, 0, -3.8 - archIndex * 0.08);
+        this._worldUv(wedge, 0.38);
+        geos.push(wedge);
+      }
+
+      for (const side of [-1, 1]) {
+        if ((archIndex === 1 && side > 0) || (archIndex === 2 && side < 0)) continue;
+        const outerX = arch.x + side * arch.rx;
+        const innerX = arch.x + side * arch.rx * 0.86;
+        const footY = -1.8 + archIndex * 0.25;
+        const pier = new THREE.Shape();
+        pier.moveTo(outerX, arch.spring + 0.04);
+        pier.lineTo(innerX, arch.spring - 0.02);
+        pier.lineTo(innerX - side * 0.18, footY);
+        pier.lineTo(outerX + side * 0.32, footY - 0.18);
+        pier.closePath();
+        const pierGeo = new THREE.ShapeGeometry(pier);
+        pierGeo.translate(0, 0, -3.8 - archIndex * 0.08);
+        this._worldUv(pierGeo, 0.38);
+        geos.push(pierGeo);
+      }
+    }
+    const geometry = mergeGeometries(geos, false);
+    for (const geo of geos) geo.dispose();
+    const material = mats.clone('rock');
+    material.map.repeat.set(1, 1);
+    material.color.setHex(0x59645f);
+    material.emissive.setHex(0x1d3438);
+    material.emissiveIntensity = 0.18;
+    material.roughness = 0.96;
+    material.side = THREE.DoubleSide;
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.name = 'roomArches';
+    mesh.renderOrder = -16;
     this.root.add(mesh);
     this._disposables.push(geometry, material);
   }
