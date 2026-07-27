@@ -46,7 +46,8 @@ const MAIN = {
   solids: [
     // Main floor, broken by three gaps.
     { x: 9, y: 1.5, w: 18, h: 2 }, //            0.0 .. 18.0
-    { x: 27.4, y: 1.5, w: 13.2, h: 2 }, //      20.8 .. 34.0
+    // The opening 1.4 m gap teaches run + jump before later gaps demand timing.
+    { x: 26.7, y: 1.5, w: 14.6, h: 2 }, //      19.4 .. 34.0
     { x: 42.6, y: 1.5, w: 12.0, h: 2 }, //      36.6 .. 48.6
     { x: 67.6, y: 1.5, w: 24.8, h: 2 }, //      55.2 .. 80.0
     // Pit floor under the spike gap, so a fall is survivable and readable.
