@@ -724,6 +724,14 @@ export class WorldSystem {
     threshold.receiveShadow = true;
     this.root.add(threshold);
     this._disposables.push(thresholdMerged, thresholdMat);
+
+    // The opening is a light source, not a luminous decal. A short physical
+    // falloff binds it to the jamb, floor, end wall, and Clawde at the threshold
+    // without washing cyan back through the approach corridor.
+    const goalLight = new THREE.PointLight(0x91c2cf, 7, 5.4, 2);
+    goalLight.position.set(g.x, g.y + 0.7, 1.15);
+    ctx.get('render').addLight(goalLight);
+    this._goalLight = goalLight;
   }
 
   _buildProgression(mats) {
