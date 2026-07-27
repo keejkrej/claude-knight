@@ -641,14 +641,89 @@ export class WorldSystem {
     this._disposables.push(...benchGeos, benchWood, benchFrame);
     this._benchWood = benchWood;
 
-    // Goal marker: a soul-coloured gate glow.
+    // Goal marker: the old road ends at a damaged stone threshold rather than
+    // a luminous rectangle floating beside the boundary wall. This is visual
+    // only; the grounded goal test remains the authority for completion.
     const g = LEVEL.goal;
-    const gate = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 3.2), mats.get('glow'));
+    const gateShape = new THREE.Shape();
+    gateShape.moveTo(-0.72, -1.55);
+    gateShape.lineTo(0.72, -1.55);
+    gateShape.lineTo(0.7, 0.92);
+    gateShape.lineTo(0.44, 1.34);
+    gateShape.lineTo(0, 1.6);
+    gateShape.lineTo(-0.48, 1.3);
+    gateShape.lineTo(-0.68, 0.86);
+    gateShape.closePath();
+    const gateMat = mats.clone('glow');
+    gateMat.color.setHex(0x91c2cf);
+    gateMat.opacity = 0.58;
+    const gate = new THREE.Mesh(new THREE.ShapeGeometry(gateShape), gateMat);
     gate.position.set(g.x, g.y + 0.8, -0.5);
     gate.name = 'goal';
     this.root.add(gate);
-    this._disposables.push(gate.geometry);
+    this._disposables.push(gate.geometry, gateMat);
     this.goalMesh = gate;
+
+    const thresholdGeos = [];
+    const addThresholdStone = (x, y, radius, sx, sy, angle) => {
+      const stone = new THREE.DodecahedronGeometry(radius, 0);
+      stone.scale(sx, sy, 0.9);
+      stone.rotateZ(angle);
+      stone.translate(x, y, -0.76);
+      thresholdGeos.push(stone);
+    };
+    const floorY = 2.5;
+    for (let i = 0; i < 5; i++) {
+      addThresholdStone(
+        g.x - 0.96 + (i % 2) * 0.035,
+        floorY + 0.34 + i * 0.67,
+        0.39,
+        0.72 + (i % 2) * 0.08,
+        1.05,
+        -0.035 + i * 0.018
+      );
+    }
+    for (let i = 0; i < 4; i++) {
+      addThresholdStone(
+        g.x + 1.25 + (i % 2) * 0.28,
+        floorY + 0.38 + i * 0.78,
+        0.46,
+        1.05,
+        0.96,
+        0.035 - i * 0.018
+      );
+    }
+    // Unequal crown blocks lean toward a central shell-like keystone. Their
+    // broken rhythm distinguishes this destination from the collapsed shrine.
+    for (const [x, y, angle, scale, radius] of [
+      [g.x - 0.72, floorY + 3.58, 0.18, 1.05, 0.46],
+      [g.x - 0.18, floorY + 3.82, 0.08, 0.92, 0.39],
+      [g.x + 0.42, floorY + 3.75, -0.14, 0.96, 0.39],
+    ]) {
+      addThresholdStone(x, y, radius, scale, 0.72, angle);
+    }
+    addThresholdStone(g.x - 0.02, floorY + 3.98, 0.28, 0.9, 1.18, 0.08);
+
+    const thresholdMergeGeos = thresholdGeos.map((geo) => {
+      if (!geo.index) return geo;
+      const unindexed = geo.toNonIndexed();
+      geo.dispose();
+      return unindexed;
+    });
+    const thresholdMerged = mergeGeometries(thresholdMergeGeos, false);
+    for (const geo of thresholdMergeGeos) geo.dispose();
+    this._worldUv(thresholdMerged, 0.7);
+    const thresholdMat = mats.clone('rock');
+    thresholdMat.map.repeat.set(1, 1);
+    thresholdMat.color.setHex(0xa7b1aa);
+    thresholdMat.emissive.setHex(0x20343a);
+    thresholdMat.emissiveIntensity = 0.28;
+    const threshold = new THREE.Mesh(thresholdMerged, thresholdMat);
+    threshold.name = 'goalThreshold';
+    threshold.castShadow = true;
+    threshold.receiveShadow = true;
+    this.root.add(threshold);
+    this._disposables.push(thresholdMerged, thresholdMat);
   }
 
   _buildProgression(mats) {
