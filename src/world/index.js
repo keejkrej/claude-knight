@@ -52,6 +52,7 @@ export class WorldSystem {
     this._buildOpeningWaystation(mats);
     this._buildHazards(ctx, mats);
     this._buildParallax(ctx, mats);
+    this._buildMidgroundCavern();
     this._buildForeground(ctx, mats);
     this._buildProps(ctx, mats);
     this._buildProgression(mats);
@@ -411,6 +412,54 @@ export class WorldSystem {
     }
     shape.closePath();
     return new THREE.ShapeGeometry(shape);
+  }
+
+  _buildMidgroundCavern() {
+    // Sparse recessed masses bridge gameplay rock at z=0 and the first distant
+    // silhouettes at z=-7. Offset ceilings and narrow buttresses overlap into
+    // room frames without closing the view into a repeated arch stencil.
+    const geos = [];
+    const addMass = (points) => {
+      const shape = new THREE.Shape();
+      shape.moveTo(points[0][0], points[0][1]);
+      for (let i = 1; i < points.length; i++) shape.lineTo(points[i][0], points[i][1]);
+      shape.closePath();
+      const geo = new THREE.ShapeGeometry(shape);
+      geo.translate(0, 0, -4.6);
+      geos.push(geo);
+    };
+    const ceilings = [
+      [-7, 13, [11.8, 12.9, 11.4, 12.2, 10.8, 11.6]],
+      [22, 45, [13.5, 12.1, 12.8, 11.3, 12.0, 10.9]],
+      [52, 76, [11.9, 13.0, 11.7, 12.4, 10.7, 11.5]],
+    ];
+    for (const [left, right, contour] of ceilings) {
+      const points = [[left, 18], [right, 18]];
+      for (let i = contour.length - 1; i >= 0; i--) {
+        const t = i / (contour.length - 1);
+        points.push([left + t * (right - left), contour[i]]);
+      }
+      addMass(points);
+    }
+    const buttresses = [
+      [[16.8, -4.5], [20.2, -4.5], [19.9, 5.8], [19.2, 7.4], [18.3, 6.6], [17.5, 8.2]],
+      [[47.2, -4.5], [50.5, -4.5], [50.1, 7.1], [49.5, 8.8], [48.5, 7.9], [47.7, 9.1]],
+      [[79.2, -4.5], [82.6, -4.5], [82.1, 6.4], [81.4, 8.3], [80.5, 7.2], [79.7, 9.5]],
+    ];
+    for (const points of buttresses) addMass(points);
+
+    const geometry = mergeGeometries(geos, false);
+    for (const geo of geos) geo.dispose();
+    const material = new THREE.MeshBasicMaterial({
+      color: 0x24424a,
+      fog: true,
+      side: THREE.DoubleSide,
+    });
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.name = 'midgroundCavern';
+    mesh.renderOrder = -20;
+    this.root.add(mesh);
+    this._disposables.push(geometry, material);
   }
 
   _buildForeground(ctx, _mats) {
