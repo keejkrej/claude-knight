@@ -54,6 +54,7 @@ export class WorldSystem {
     this._buildParallax(ctx, mats);
     this._buildMidgroundCavern();
     this._buildForeground(ctx, mats);
+    this._buildBenchWaystation(mats);
     this._buildProps(ctx, mats);
     this._buildProgression(mats);
     this._buildLanterns(ctx);
@@ -587,6 +588,114 @@ export class WorldSystem {
       foregroundMat,
       rimMat
     );
+  }
+
+  _buildBenchWaystation(mats) {
+    // The checkpoint occupies a surviving roadside alcove, not another empty
+    // stretch of cave. A recessed broken wall keys the floating shelf into the
+    // floor and gives this one calm room a distinct silhouette without adding
+    // collision or enclosing the player in a repeated arch motif.
+    const b = LEVEL.bench;
+    const group = new THREE.Group();
+    group.name = 'benchWaystation';
+
+    const backingShape = new THREE.Shape();
+    backingShape.moveTo(-2.28, 0);
+    backingShape.lineTo(-2.2, 2.25);
+    backingShape.lineTo(-1.82, 2.82);
+    backingShape.lineTo(-1.1, 3.12);
+    backingShape.lineTo(-0.35, 2.94);
+    backingShape.lineTo(0.28, 3.18);
+    backingShape.lineTo(1.02, 2.98);
+    backingShape.lineTo(1.58, 2.63);
+    backingShape.lineTo(1.88, 2.05);
+    backingShape.lineTo(1.82, 0);
+    backingShape.closePath();
+    const backingGeo = new THREE.ShapeGeometry(backingShape);
+    const backingMat = mats.solid('benchWaystationBacking', {
+      color: 0x324943,
+      emissive: 0x233a35,
+      emissiveIntensity: 0.34,
+      roughness: 0.96,
+    });
+    const backing = new THREE.Mesh(backingGeo, backingMat);
+    backing.position.set(b.x - 0.08, b.y + 0.02, -1.86);
+    backing.receiveShadow = true;
+    group.add(backing);
+
+    // Unequal masonry shoulders bond the alcove into both the floor and the
+    // underside of the raised shelf. The open right edge leaves the lantern's
+    // falloff and the onward route visible.
+    const stoneGeos = [];
+    const addStone = (x, y, radius, sx, sy, angle) => {
+      const stone = new THREE.DodecahedronGeometry(radius, 0);
+      stone.scale(sx, sy, 0.72);
+      stone.rotateZ(angle);
+      stone.translate(b.x + x, b.y + y, -1.56);
+      stoneGeos.push(stone);
+    };
+    for (const [x, y, radius, sx, sy, angle] of [
+      [-2.08, 0.22, 0.34, 0.9, 0.68, -0.08],
+      [-2.12, 0.78, 0.39, 0.72, 1.02, 0.04],
+      [-1.98, 1.42, 0.38, 0.78, 1.05, -0.06],
+      [-1.72, 2.08, 0.35, 0.96, 0.76, 0.16],
+      [-1.18, 2.48, 0.34, 1.08, 0.62, 0.12],
+      [-0.48, 2.66, 0.32, 1.12, 0.58, -0.04],
+      [0.22, 2.7, 0.34, 1.08, 0.6, 0.05],
+      [0.9, 2.58, 0.35, 1.02, 0.62, -0.12],
+      [1.45, 2.28, 0.33, 0.9, 0.7, -0.18],
+      [1.78, 1.84, 0.3, 0.72, 0.82, -0.12],
+      [1.82, 0.24, 0.31, 0.88, 0.62, 0.09],
+    ]) addStone(x, y, radius, sx, sy, angle);
+    const mergeStones = stoneGeos.map((geo) => {
+      if (!geo.index) return geo;
+      const unindexed = geo.toNonIndexed();
+      geo.dispose();
+      return unindexed;
+    });
+    const stoneGeo = mergeGeometries(mergeStones, false);
+    for (const geo of mergeStones) geo.dispose();
+    this._worldUv(stoneGeo, 0.72);
+    const stoneMat = mats.clone('rock');
+    stoneMat.map.repeat.set(1, 1);
+    stoneMat.color.setHex(0x7f9188);
+    stoneMat.emissive.setHex(0x293c36);
+    stoneMat.emissiveIntensity = 0.28;
+    const stones = new THREE.Mesh(stoneGeo, stoneMat);
+    stones.name = 'benchWaystationMasonry';
+    stones.castShadow = true;
+    stones.receiveShadow = true;
+    group.add(stones);
+
+    // A shallow shell fan is the old road's rest mark. Its low-contrast ribs
+    // make the place specific while staying behind the orange player silhouette.
+    const markMat = mats.solid('benchWaystationMark', {
+      color: 0x8b694d,
+      emissive: 0x5b3523,
+      emissiveIntensity: 0.32,
+      roughness: 0.9,
+    });
+    const markGeos = [];
+    for (let i = 0; i < 5; i++) {
+      const angle = -0.7 + i * 0.35;
+      const rib = new THREE.CapsuleGeometry(0.035, 0.74, 3, 6);
+      rib.rotateZ(angle);
+      rib.translate(
+        b.x + Math.sin(angle) * 0.2,
+        b.y + 1.12 + Math.cos(angle) * 0.17,
+        -1.42
+      );
+      markGeos.push(rib);
+    }
+    const markGeo = mergeGeometries(markGeos, false);
+    for (const geo of markGeos) geo.dispose();
+    const mark = new THREE.Mesh(markGeo, markMat);
+    mark.name = 'benchWaystationRestMark';
+    group.add(mark);
+
+    this.root.add(group);
+    this._benchWaystation = group;
+    this._disposables.push(backingGeo, backingMat, stoneGeo, stoneMat, markGeo, markMat);
   }
 
   _buildProps(ctx, mats) {
