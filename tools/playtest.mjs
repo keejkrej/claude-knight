@@ -82,6 +82,12 @@ try {
   await waitSteps(120);
   const afterRespawn = await snap();
 
+  await page.evaluate(() => {
+    window.__ENGINE__.registry.peek('player').teleport(20, -20);
+  });
+  await waitSteps(120);
+  const afterVoidRespawn = await snap();
+
   const health = await page.evaluate(() => {
     const e = window.__ENGINE__;
     let objects = 0;
@@ -108,6 +114,7 @@ try {
     afterJump,
     afterAttack,
     afterRespawn,
+    afterVoidRespawn,
     metresMoved: +(afterRun.x - start.x).toFixed(2),
     heightGained: +(afterJump.y - afterRun.y).toFixed(2),
     stepsAdvanced: afterAttack.step - start.step,
@@ -120,6 +127,7 @@ try {
     ['jump leaves the ground', out.heightGained > 0.5],
     ['simulation advances', out.stepsAdvanced > 100],
     ['lethal damage respawns the player', !afterRespawn.dead && afterRespawn.hp === 5 && afterRespawn.deaths === 1],
+    ['falling out of the world respawns the player', !afterVoidRespawn.dead && afterVoidRespawn.hp === 5 && afterVoidRespawn.y > 0 && afterVoidRespawn.deaths === 2],
     ['no NaN transforms', out.nanTransforms === 0 && !out.nanPlayer],
     ['no console errors', out.errors.length === 0],
     ['shaders pre-warmed', !!out.prewarm?.ok],

@@ -615,6 +615,13 @@ export class WorldSystem {
     const body = player.body;
     const progression = LEVEL.progression;
 
+    // Falling below the authored world is lethal. Without a kill plane an
+    // enemy could knock a living Clawde past every solid, leaving the camera
+    // clamped above while his body fell forever off-screen.
+    if (!player.dead && body.y < LEVEL.bounds.minY - 2) {
+      player.damage(Math.max(1, player.hp), 0, ctx);
+    }
+
     if (!this.dashUnlocked && this._within(body, progression.dashPickup)) {
       this.dashUnlocked = true;
       this._syncProgressionPresentation();
