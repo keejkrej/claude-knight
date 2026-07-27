@@ -36,24 +36,24 @@ export const PALETTE = {
   foregroundRim: 0x2a4a63,
 
   /** LIT. Playfield rock — the surfaces Clawde actually stands on. */
-  rockDark: 0x36445c,
-  rockMid: 0x54658a,
-  rockLight: 0x8496b8,
-  rockMoss: 0x4e7a6e,
+  rockDark: 0x394a4c,
+  rockMid: 0x5b7270,
+  rockLight: 0x91a69e,
+  rockMoss: 0x52765f,
 
   /** UNLIT. Background planes, in order of increasing distance. Each is cooler,
    *  lower contrast and closer to the fog colour than the one in front of it. */
-  bg: [0x141c31, 0x18223b, 0x1c2947, 0x223256, 0x293e68, 0x324c7c],
+  bg: [0x101b26, 0x172735, 0x203541, 0x2c454f, 0x3b575e, 0x526d70],
 
   /** Atmosphere. Fog colour must equal the furthest background plane, or that
    *  plane's silhouette pops out of the haze it is supposed to dissolve into. */
-  fog: 0x324c7c,
-  ambientSky: 0x5f9cc4,
-  ambientGround: 0x1b2536,
+  fog: 0x526d70,
+  ambientSky: 0x739fa0,
+  ambientGround: 0x202d30,
 
   /** Light. Key is cool moonlight; practicals are warm and rare. */
-  key: 0x9fd4f0,
-  fill: 0x2e5f85,
+  key: 0xb5d5d2,
+  fill: 0x3d6b6a,
   lantern: 0xffb066,
   soul: 0xdff3ff,
 
