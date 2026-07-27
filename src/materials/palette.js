@@ -39,7 +39,7 @@ export const PALETTE = {
   rockDark: 0x50594f,
   rockMid: 0x899486,
   rockLight: 0xbcc8b8,
-  rockMoss: 0x6d8568,
+  rockMoss: 0x7b8052,
 
   /** UNLIT. Background planes, in order of increasing distance. Each is cooler,
    *  lower contrast and closer to the fog colour than the one in front of it. */

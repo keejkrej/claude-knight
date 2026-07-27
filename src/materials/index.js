@@ -32,7 +32,7 @@ export class MaterialSystem {
       dark: PALETTE.rockDark,
       light: PALETTE.rockLight,
       accent: PALETTE.rockMoss,
-      accentAmount: 0.22,
+      accentAmount: 0.38,
       roughBase: 0.86,
       normalScale: 1.5,
       aniso,
