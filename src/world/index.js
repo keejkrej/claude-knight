@@ -68,6 +68,52 @@ export class WorldSystem {
     this.root.add(mesh);
     this._disposables.push(merged);
 
+    // A narrow value step at every collision top makes "standable" readable
+    // independently of hue and texture. Keep this as separate presentation
+    // geometry: the physics boxes remain the sole authority on where feet land.
+    const rimGeos = [];
+    for (let solidIndex = 0; solidIndex < this.solids.length; solidIndex++) {
+      const s = this.solids[solidIndex];
+      if (isChamber(s.x)) continue;
+      let cursor = s.left;
+      let segmentIndex = 0;
+      while (cursor < s.right - 0.02) {
+        const a = ((solidIndex * 17 + segmentIndex * 29) % 11) / 10;
+        const b = ((solidIndex * 31 + segmentIndex * 13 + 3) % 9) / 8;
+        const length = Math.min(s.right - cursor, 0.85 + a * 0.9);
+        const gap = 0.025 + b * 0.05;
+        const left = cursor + gap * (0.35 + a * 0.3);
+        const right = Math.max(left + 0.08, cursor + length - gap * (0.45 + b * 0.25));
+        const topLeft = s.top + (a - 0.5) * 0.035;
+        const topRight = s.top + (b - 0.5) * 0.035;
+        const depthLeft = 0.055 + b * 0.06;
+        const depthRight = 0.055 + a * 0.06;
+        const shard = new THREE.Shape();
+        shard.moveTo(left + gap * b * 0.35, topLeft - depthLeft);
+        shard.lineTo(left, topLeft);
+        shard.lineTo(right, topRight);
+        shard.lineTo(right - gap * a * 0.35, topRight - depthRight);
+        shard.closePath();
+        const rim = new THREE.ShapeGeometry(shard);
+        rim.translate(0, 0, 0.88);
+        rimGeos.push(rim);
+        cursor += length;
+        segmentIndex++;
+      }
+    }
+    const rimMerged = mergeGeometries(rimGeos, false);
+    for (const g of rimGeos) g.dispose();
+    const rimMat = mats.solid('terrainRim', {
+      color: 0x718780,
+      roughness: 0.88,
+    });
+    const rimMesh = new THREE.Mesh(rimMerged, rimMat);
+    rimMesh.castShadow = true;
+    rimMesh.receiveShadow = true;
+    rimMesh.name = 'terrainRims';
+    this.root.add(rimMesh);
+    this._disposables.push(rimMerged);
+
     // There is deliberately NO backdrop plane here. An earlier version put one
     // at z=-6.5 to stop fog showing through gaps in the floor; it sat in front
     // of every parallax layer and hid the entire depth stack, which is most of
