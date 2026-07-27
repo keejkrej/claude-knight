@@ -512,7 +512,6 @@ export class WorldSystem {
     };
     const ceilings = [
       [-7, 13, [11.8, 12.9, 11.4, 12.2, 10.8, 11.6]],
-      [22, 45, [13.5, 12.1, 12.8, 11.3, 12.0, 10.9]],
       [52, 76, [11.9, 13.0, 11.7, 12.4, 10.7, 11.5]],
     ];
     for (const [left, right, contour] of ceilings) {
@@ -524,11 +523,34 @@ export class WorldSystem {
       addMass(points);
     }
     const buttresses = [
-      [[16.8, -4.5], [20.2, -4.5], [19.9, 5.8], [19.2, 7.4], [18.3, 6.6], [17.5, 8.2]],
-      [[47.2, -4.5], [50.5, -4.5], [50.1, 7.1], [49.5, 8.8], [48.5, 7.9], [47.7, 9.1]],
       [[79.2, -4.5], [82.6, -4.5], [82.1, 6.4], [81.4, 8.3], [80.5, 7.2], [79.7, 9.5]],
     ];
     for (const points of buttresses) addMass(points);
+
+    // The central traversal reads as one eroded chamber rather than three
+    // unrelated polygons. A connected wall mass surrounds a deliberately
+    // asymmetric opening: broad shoulders at either side carry a sagging,
+    // fractured crown, while the buried lower strip disappears behind the
+    // gameplay floor. Deeper parallax remains visible through the mouth.
+    const chamber = new THREE.Shape();
+    chamber.moveTo(16.8, -4.5);
+    chamber.lineTo(50.5, -4.5);
+    chamber.lineTo(50.5, 18);
+    chamber.lineTo(16.8, 18);
+    chamber.closePath();
+    const mouth = new THREE.Path();
+    mouth.moveTo(21.2, -4.0);
+    mouth.lineTo(21.45, 3.8);
+    mouth.quadraticCurveTo(21.7, 8.1, 25.2, 10.5);
+    mouth.quadraticCurveTo(29.2, 13.35, 34.0, 12.05);
+    mouth.quadraticCurveTo(39.3, 13.85, 43.5, 10.65);
+    mouth.quadraticCurveTo(47.0, 8.0, 47.45, 3.55);
+    mouth.lineTo(47.8, -4.0);
+    mouth.closePath();
+    chamber.holes.push(mouth);
+    const chamberGeo = new THREE.ShapeGeometry(chamber, 14);
+    chamberGeo.translate(0, 0, -4.6);
+    geos.push(chamberGeo);
 
     const geometry = mergeGeometries(geos, false);
     for (const geo of geos) geo.dispose();
