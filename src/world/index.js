@@ -48,6 +48,7 @@ export class WorldSystem {
     };
 
     this._buildTerrain(ctx, mats);
+    this._buildLedgeRoots(mats);
     this._buildOpeningWaystation(mats);
     this._buildHazards(ctx, mats);
     this._buildParallax(ctx, mats);
@@ -186,6 +187,54 @@ export class WorldSystem {
     });
     geo.translate(0, 0, -1.6);
     return geo;
+  }
+
+  _buildLedgeRoots(mats) {
+    // Wide views get a second, recessed silhouette beneath raised shelves.
+    // Keeping it separate from the collision mesh lets close character studies
+    // hide the roots instead of turning nearby ceilings into black wedges.
+    const profiles = [
+      [0.34, 0.46, 0.39, 0.58, 0.48, 0.92, 0.55, 0.63, 0.31],
+      [0.53, 0.35, 0.62, 0.43, 0.84, 0.5, 0.38, 0.69, 0.29],
+      [0.32, 0.59, 0.42, 0.88, 0.46, 0.65, 0.36, 0.51, 0.44],
+      [0.47, 0.3, 0.7, 0.45, 0.35, 0.57, 0.9, 0.49, 0.33],
+    ];
+    const geos = [];
+    for (let solidIndex = 0; solidIndex < LEVEL.solids.length; solidIndex++) {
+      const s = LEVEL.solids[solidIndex];
+      if (isChamber(s.x) || s.h >= 1.25 || s.y >= 8) continue;
+      const left = s.x - s.w / 2 - 0.08;
+      const right = s.x + s.w / 2 + 0.12;
+      const anchorY = s.y - s.h / 2 + 0.1;
+      const profile = profiles[solidIndex % profiles.length];
+      const depth = Math.min(1.08, 0.72 + s.w * 0.1);
+      const shape = new THREE.Shape();
+      shape.moveTo(left, anchorY);
+      shape.lineTo(right, anchorY);
+      for (let i = profile.length - 1; i >= 0; i--) {
+        const t = i / (profile.length - 1);
+        shape.lineTo(left + t * (right - left), anchorY - depth * profile[i]);
+      }
+      shape.closePath();
+      const geo = new THREE.ShapeGeometry(shape);
+      geo.translate(0, 0, -1.68);
+      geos.push(geo);
+    }
+    const merged = mergeGeometries(geos, false);
+    for (const geo of geos) geo.dispose();
+    if (!merged) return;
+    const material = mats.solid('ledgeRoots', {
+      color: 0x4b6259,
+      emissive: 0x30453e,
+      emissiveIntensity: 0.42,
+      roughness: 0.94,
+    });
+    const roots = new THREE.Mesh(merged, material);
+    roots.name = 'ledgeRoots';
+    roots.receiveShadow = true;
+    this.root.add(roots);
+    this._ledgeRoots = roots;
+    this._disposables.push(merged);
   }
 
   _buildHazards(ctx, mats) {
@@ -849,6 +898,7 @@ export class WorldSystem {
       const distance = camera.position.z - this._foregroundEdges[0].position.z;
       const visible = distance > 6;
       if (this._openingWaystation) this._openingWaystation.visible = visible;
+      if (this._ledgeRoots) this._ledgeRoots.visible = visible;
       const halfHeight = Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)) * distance;
       const halfWidth = halfHeight * camera.aspect;
       this._foregroundEdges[0].visible = visible;
