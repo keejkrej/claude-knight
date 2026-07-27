@@ -28,54 +28,81 @@ const HUSK = {
 
 function buildHusk(materials) {
   const g = new THREE.Group();
-  const shellMat = materials.get('husk');
   const darkMat = materials.solid('huskDark', { color: PALETTE.huskDark, roughness: 0.85 });
+  const carapaceMat = materials.solid('huskCarapace', { color: 0x74776e, roughness: 0.9 });
+  const maskMat = materials.solid('huskMask', { color: 0xe8e2d2, roughness: 0.68 });
+  const geos = [];
 
-  const bodyGeo = new THREE.CapsuleGeometry(0.26, 0.32, 4, 12);
-  bodyGeo.scale(1.0, 1.0, 0.8);
-  const body = new THREE.Mesh(bodyGeo, shellMat);
-  body.position.y = 0.06;
+  // Low, hunched thorax: broad shoulders and a rear-heavy outline make this a
+  // creature with a facing direction, rather than an upright collision capsule.
+  const bodyGeo = new THREE.IcosahedronGeometry(0.38, 1);
+  bodyGeo.scale(1.18, 0.84, 0.72);
+  const body = new THREE.Mesh(bodyGeo, darkMat);
+  body.position.set(-0.08, -0.015, 0);
+  body.rotation.z = -0.16;
   body.castShadow = true;
 
-  // A pale mask face — the one high-contrast feature, so the eye finds the
-  // facing direction instantly.
-  const maskGeo = new THREE.SphereGeometry(0.19, 14, 12);
-  maskGeo.scale(0.85, 1.15, 0.6);
-  const mask = new THREE.Mesh(maskGeo, materials.solid('huskMask', { color: 0xe8e2d2, roughness: 0.6 }));
-  mask.position.set(0.1, 0.3, 0.16);
+  const carapaceGeo = new THREE.DodecahedronGeometry(0.23, 0);
+  carapaceGeo.scale(1.12, 0.9, 0.76);
+  const carapace = new THREE.Mesh(carapaceGeo, carapaceMat);
+  carapace.position.set(-0.17, 0.16, -0.015);
+  carapace.rotation.z = -0.2;
+  carapace.castShadow = true;
+
+  // The pale faceted mask and forward beak are the high-contrast directional
+  // read. Their asymmetry survives when the whole enemy is only a few pixels.
+  const maskGeo = new THREE.DodecahedronGeometry(0.22, 0);
+  maskGeo.scale(1.2, 1.0, 0.58);
+  const mask = new THREE.Mesh(maskGeo, maskMat);
+  mask.position.set(0.22, 0.22, 0.035);
+  mask.rotation.z = -0.28;
   mask.castShadow = true;
+
+  const beakGeo = new THREE.ConeGeometry(0.075, 0.34, 5);
+  beakGeo.rotateZ(-Math.PI / 2);
+  const beak = new THREE.Mesh(beakGeo, maskMat);
+  beak.position.set(0.43, 0.17, 0.035);
+  beak.castShadow = true;
 
   const eyes = new THREE.Group();
   for (const s of [-1, 1]) {
     const eGeo = new THREE.SphereGeometry(0.038, 8, 6);
     const e = new THREE.Mesh(eGeo, darkMat);
-    e.position.set(0.16, 0.33, s * 0.07);
+    e.position.set(0.34, 0.28, s * 0.085);
     eyes.add(e);
+    geos.push(eGeo);
   }
 
-  const horns = new THREE.Group();
-  for (const s of [-1, 1]) {
-    const hGeo = new THREE.ConeGeometry(0.05, 0.28, 5);
-    hGeo.rotateZ(-0.5);
-    const hm = new THREE.Mesh(hGeo, shellMat);
-    hm.position.set(-0.02, 0.46, s * 0.1);
-    hm.castShadow = true;
-    horns.add(hm);
+  const spines = new THREE.Group();
+  for (let i = 0; i < 3; i++) {
+    const spineGeo = new THREE.ConeGeometry(0.055 + i * 0.008, 0.22 + i * 0.035, 5);
+    spineGeo.rotateZ(0.28 - i * 0.08);
+    const spine = new THREE.Mesh(spineGeo, darkMat);
+    spine.position.set(-0.28 + i * 0.11, 0.43 - i * 0.015, -0.02);
+    spine.castShadow = true;
+    spines.add(spine);
+    geos.push(spineGeo);
   }
 
   const legs = [];
-  for (const s of [-1, 1]) {
-    const lGeo = new THREE.CapsuleGeometry(0.038, 0.24, 3, 6);
-    lGeo.translate(0, -0.14, 0);
-    const l = new THREE.Mesh(lGeo, darkMat);
-    l.position.set(0, -0.2, s * 0.11);
-    l.castShadow = true;
-    g.add(l);
-    legs.push(l);
+  for (let pair = 0; pair < 2; pair++) {
+    for (const side of [-1, 1]) {
+      const legGeo = new THREE.CapsuleGeometry(0.032, 0.28, 3, 6);
+      legGeo.translate(0, -0.15, 0);
+      const leg = new THREE.Mesh(legGeo, darkMat);
+      leg.position.set(-0.15 + pair * 0.3, -0.2, side * 0.15);
+      leg.rotation.z = (pair === 0 ? -0.42 : 0.36);
+      leg.rotation.x = side * 0.28;
+      leg.castShadow = true;
+      g.add(leg);
+      legs.push(leg);
+      geos.push(legGeo);
+    }
   }
 
-  g.add(body, mask, eyes, horns);
-  return { root: g, body, mask, legs, _geos: [bodyGeo, maskGeo] };
+  geos.push(bodyGeo, carapaceGeo, maskGeo, beakGeo);
+  g.add(body, carapace, mask, beak, eyes, spines);
+  return { root: g, body, mask, legs, _geos: geos };
 }
 
 class Husk {
