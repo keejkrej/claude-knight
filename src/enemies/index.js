@@ -207,21 +207,21 @@ function buildHusk(materials, type = 'husk') {
   geos.push(bodyGeo, carapaceGeo, maskGeo, beakGeo, browGeo);
   g.add(body, abdomen, carapace, mask, beak, brow, mandibles, eyes, spines);
 
-  // A whole-silhouette flash makes a connected nail unmistakable at gameplay
-  // scale. It is a clone of the authored creature, not a generic sphere, so the
-  // confirmation reinforces the enemy shape and remains visible through
-  // hitstop. The clone shares geometry; only its one presentation material is
-  // additional.
+  // A back-face outline makes a connected nail unmistakable without bleaching
+  // away the mask, carapace and dark limbs that explain what was hit. The
+  // slightly enlarged clone shares geometry and only exposes its outward rim;
+  // the authored creature remains visible through the held hitstop frame.
   const flashMat = new THREE.MeshBasicMaterial({
-    color: 0xe7f6ff,
+    color: PALETTE.damage,
     transparent: true,
-    opacity: 0.44,
+    opacity: 0.62,
     depthWrite: false,
     fog: false,
+    side: THREE.BackSide,
   });
   const hitFlash = g.clone(true);
   hitFlash.name = 'hitFlash';
-  hitFlash.scale.setScalar(1.055);
+  hitFlash.scale.setScalar(1.04);
   hitFlash.visible = false;
   hitFlash.traverse((part) => {
     if (!part.isMesh) return;
