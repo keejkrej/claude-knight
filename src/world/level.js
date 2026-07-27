@@ -76,7 +76,9 @@ const MAIN = {
   bench: { x: 57.0, y: 2.5 },
   goal: { x: 78.0, y: 3.4 },
   enemies: [
-    { type: 'husk', x: 26.0, y: 3.0, patrol: [22.0, 32.5] },
+    // Keep the first landing safe: this optional husk patrols the raised shelf,
+    // visible above the route without attacking through the vertical separation.
+    { type: 'husk', x: 25.5, y: 6.96, patrol: [24.4, 26.6] },
     { type: 'leaper', x: 39.5, y: 3.0, patrol: [37.4, 47.6] },
     { type: 'husk', x: 68.0, y: 3.0, patrol: [64.0, 76.0] },
   ],
