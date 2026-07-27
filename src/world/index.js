@@ -755,6 +755,42 @@ export class WorldSystem {
     rightCorner.name = 'foregroundRightCorner';
     this.root.add(leftCorner, rightCorner);
     this._foregroundCorners = [leftCorner, rightCorner];
+
+    // One fixed near-lens outcrop under the central route creates genuine
+    // parallax as the camera crosses the chasm. Its silhouette never reaches a
+    // collision top: it may occlude deep slab faces, but cannot hide Clawde or
+    // imply a false standable edge.
+    const outcropShape = new THREE.Shape();
+    outcropShape.moveTo(-2.15, -5.0);
+    outcropShape.lineTo(2.1, -5.0);
+    outcropShape.lineTo(1.92, -1.15);
+    outcropShape.quadraticCurveTo(1.68, -0.45, 1.22, -0.18);
+    outcropShape.quadraticCurveTo(0.76, 0.08, 0.3, -0.12);
+    outcropShape.quadraticCurveTo(-0.08, 1.05, -0.56, 0.62);
+    outcropShape.quadraticCurveTo(-0.92, 1.28, -1.26, 0.52);
+    outcropShape.quadraticCurveTo(-1.52, 0.05, -1.88, -0.18);
+    outcropShape.closePath();
+    const outcropGeo = new THREE.ShapeGeometry(outcropShape, 10);
+    const outcrop = new THREE.Mesh(outcropGeo, foregroundMat);
+    outcrop.position.set(47.4, 0, 4.75);
+    outcrop.renderOrder = 100;
+    outcrop.name = 'foregroundCentralOutcrop';
+    const outcropRimGeo = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(1.92, -1.15, 0.01),
+      new THREE.Vector3(1.68, -0.45, 0.01),
+      new THREE.Vector3(1.22, -0.18, 0.01),
+      new THREE.Vector3(0.76, 0.08, 0.01),
+      new THREE.Vector3(0.3, -0.12, 0.01),
+      new THREE.Vector3(-0.08, 1.05, 0.01),
+      new THREE.Vector3(-0.56, 0.62, 0.01),
+      new THREE.Vector3(-0.92, 1.28, 0.01),
+      new THREE.Vector3(-1.26, 0.52, 0.01),
+      new THREE.Vector3(-1.88, -0.18, 0.01),
+    ]);
+    const outcropRim = new THREE.Line(outcropRimGeo, rimMat);
+    outcropRim.name = 'foregroundCentralOutcropRim';
+    outcrop.add(outcropRim);
+    this.root.add(outcrop);
     this._disposables.push(
       leftGeo,
       rightGeo,
@@ -762,6 +798,8 @@ export class WorldSystem {
       rightRimGeo,
       leftCornerGeo,
       rightCornerGeo,
+      outcropGeo,
+      outcropRimGeo,
       foregroundMat,
       rimMat
     );
