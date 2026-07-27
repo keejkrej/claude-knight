@@ -100,7 +100,7 @@ export class UiSystem {
                               font:600 11px/1.2 ui-serif, Georgia, serif;
                               letter-spacing:.25em; color:rgba(255,213,158,.78); }
       .ck-intro { position:absolute; left:29%; bottom:40%; display:none; transform:translateX(-50%);
-                  min-width:min(900px, 78vw); padding:19px 42px 18px; text-align:center;
+                  min-width:min(690px, 68vw); padding:12px 28px 11px; text-align:center;
                   color:rgba(210,238,248,.94); text-transform:uppercase;
                   border-top:1px solid rgba(127,167,189,.2);
                   border-bottom:1px solid rgba(127,167,189,.2);
@@ -108,10 +108,10 @@ export class UiSystem {
                              rgba(5,12,18,.94) 88%, transparent);
                   text-shadow:0 2px 6px rgba(0,0,0,.96), 0 0 12px rgba(127,167,189,.22); }
       .ck-intro.shown { display:block; }
-      .ck-intro-goal { font:700 28px/1.2 ui-serif, Georgia, serif;
+      .ck-intro-goal { font:700 22px/1.2 ui-serif, Georgia, serif;
                        letter-spacing:.15em; text-indent:.15em; color:#e7f6ff; }
-      .ck-intro-controls { display:flex; justify-content:center; gap:36px; margin-top:11px;
-                           font:700 24px/1.3 ui-monospace, "SF Mono", Menlo, monospace;
+      .ck-intro-controls { display:flex; justify-content:center; gap:24px; margin-top:8px;
+                           font:700 17px/1.3 ui-monospace, "SF Mono", Menlo, monospace;
                            letter-spacing:.025em; color:#d7effc; }
       .ck-intro-controls span { white-space:nowrap; }
     `;
