@@ -107,8 +107,22 @@ export class WorldSystem {
     const crownGeos = [];
     for (const s of this.solids) {
       if (isChamber(s.x)) continue;
-      const crown = new THREE.PlaneGeometry(s.w, 2.42);
+      const shallow = s.h < 1.25;
+      const crown = new THREE.PlaneGeometry(s.w, shallow ? 3.4 : 2.42);
       crown.rotateX(-Math.PI / 2);
+      if (shallow) {
+        const position = crown.attributes.position;
+        for (let i = 0; i < position.count; i++) {
+          // Pivot around world z=0 (local z=0.4 before translation), where
+          // gameplay happens, so the authored collision height stays truthful.
+          position.setY(
+            i,
+            position.getY(i) - (position.getZ(i) - 0.4) * 0.12
+          );
+        }
+        position.needsUpdate = true;
+        crown.computeVertexNormals();
+      }
       crown.translate(s.x, s.top + 0.016, -0.4);
       if (crown.index) {
         const indexed = crown;
@@ -133,51 +147,9 @@ export class WorldSystem {
     this.root.add(crownMesh);
     this._disposables.push(crownMerged);
 
-    // A narrow value step at every collision top makes "standable" readable
-    // independently of hue and texture. Keep this as separate presentation
-    // geometry: the physics boxes remain the sole authority on where feet land.
-    const rimGeos = [];
-    for (let solidIndex = 0; solidIndex < this.solids.length; solidIndex++) {
-      const s = this.solids[solidIndex];
-      if (isChamber(s.x)) continue;
-      let cursor = s.left;
-      let segmentIndex = 0;
-      while (cursor < s.right - 0.02) {
-        const a = ((solidIndex * 17 + segmentIndex * 29) % 11) / 10;
-        const b = ((solidIndex * 31 + segmentIndex * 13 + 3) % 9) / 8;
-        const length = Math.min(s.right - cursor, 0.85 + a * 0.9);
-        const gap = 0.025 + b * 0.05;
-        const left = cursor + gap * (0.35 + a * 0.3);
-        const right = Math.max(left + 0.08, cursor + length - gap * (0.45 + b * 0.25));
-        const topLeft = s.top + (a - 0.5) * 0.035;
-        const topRight = s.top + (b - 0.5) * 0.035;
-        const depthLeft = 0.055 + b * 0.06;
-        const depthRight = 0.055 + a * 0.06;
-        const shard = new THREE.Shape();
-        shard.moveTo(left + gap * b * 0.35, topLeft - depthLeft);
-        shard.lineTo(left, topLeft);
-        shard.lineTo(right, topRight);
-        shard.lineTo(right - gap * a * 0.35, topRight - depthRight);
-        shard.closePath();
-        const rim = new THREE.ShapeGeometry(shard);
-        rim.translate(0, 0, 0.88);
-        rimGeos.push(rim);
-        cursor += length;
-        segmentIndex++;
-      }
-    }
-    const rimMerged = mergeGeometries(rimGeos, false);
-    for (const g of rimGeos) g.dispose();
-    const rimMat = mats.solid('terrainRim', {
-      color: 0x718780,
-      roughness: 0.88,
-    });
-    const rimMesh = new THREE.Mesh(rimMerged, rimMat);
-    rimMesh.castShadow = true;
-    rimMesh.receiveShadow = true;
-    rimMesh.name = 'terrainRims';
-    this.root.add(rimMesh);
-    this._disposables.push(rimMerged);
+    // The crown's physical top/side value change is the collision-edge cue.
+    // A second bright or dark strip here reads as applied trim at wide scale,
+    // regardless of whether it is segmented, chipped or continuous.
 
     // There is deliberately NO backdrop plane here. An earlier version put one
     // at z=-6.5 to stop fog showing through gaps in the floor; it sat in front
