@@ -53,6 +53,7 @@ export class WorldSystem {
     this._buildHazards(ctx, mats);
     this._buildParallax(ctx, mats);
     this._buildMidgroundCavern();
+    this._buildCombatFossil(mats);
     this._buildForeground(ctx, mats);
     this._buildBenchWaystation(mats);
     this._buildProps(ctx, mats);
@@ -497,6 +498,75 @@ export class WorldSystem {
     mesh.renderOrder = -20;
     this.root.add(mesh);
     this._disposables.push(geometry, material);
+  }
+
+  _buildCombatFossil(mats) {
+    // The central combat floor crosses an ancient shell bed. One large,
+    // recessed fossil gives the room a specific history and a warmer mineral
+    // family without adding collision or another bright gameplay affordance.
+    const ribGeos = [];
+    const fossilRibs = [
+      [[40.72, 6.72], [40.58, 6.12], [40.72, 5.58], [41.08, 5.42]],
+      [[41.24, 6.8], [41.18, 6.03], [41.42, 5.38], [41.88, 5.12]],
+      [[41.88, 6.76], [41.92, 5.88], [42.3, 5.22], [42.86, 5.0]],
+      [[42.58, 6.84], [42.7, 6.02], [43.12, 5.42], [43.52, 5.28]],
+      [[43.18, 6.74], [43.4, 6.12], [43.72, 5.62]],
+      [[43.82, 6.78], [44.02, 6.2], [44.26, 5.78], [44.38, 5.34]],
+    ];
+    for (let i = 0; i < fossilRibs.length; i++) {
+      const points = fossilRibs[i].map(
+        ([x, y]) => new THREE.Vector3(x, y - 2.0, -2.32 + (i % 3) * 0.025)
+      );
+      const curve = new THREE.CatmullRomCurve3(points);
+      ribGeos.push(new THREE.TubeGeometry(
+        curve,
+        14,
+        0.045 + [0.008, 0, 0.012, 0.004, -0.006, 0.006][i],
+        6,
+        false
+      ));
+    }
+    // Unequal vertebrae expose the buried attachment line. Thick socket heads
+    // at each rib root establish anatomy and stop the curves reading as roots
+    // or suspended bars.
+    for (let i = 0; i < fossilRibs.length; i++) {
+      const [rootX, rootY] = fossilRibs[i][0];
+      const vertebra = new THREE.DodecahedronGeometry(0.22 + (i % 2) * 0.025, 0);
+      vertebra.scale(1.35 + (i % 3) * 0.12, 0.62, 0.72);
+      vertebra.rotateZ([-0.12, 0.07, -0.04, 0.11, -0.08, 0.05][i]);
+      vertebra.translate(rootX, rootY - 2.02, -2.27 + (i % 2) * 0.025);
+      ribGeos.push(vertebra);
+
+      const socket = new THREE.DodecahedronGeometry(0.13 + (i % 3) * 0.012, 0);
+      socket.scale(1.0, 1.18, 0.8);
+      socket.translate(rootX, rootY - 2.12, -2.2);
+      ribGeos.push(socket);
+    }
+    const ribMergeGeos = ribGeos.map((geo) => {
+      if (!geo.index) return geo;
+      const unindexed = geo.toNonIndexed();
+      geo.dispose();
+      return unindexed;
+    });
+    const ribGeo = mergeGeometries(ribMergeGeos, false);
+    for (const geo of ribMergeGeos) geo.dispose();
+    const ribMat = mats.solid('combatFossilRibs', {
+      color: 0x9ba59c,
+      emissive: 0x52615b,
+      emissiveIntensity: 0.42,
+      roughness: 0.92,
+    });
+    const ribs = new THREE.Mesh(ribGeo, ribMat);
+    ribs.name = 'combatFossilRibs';
+    ribs.castShadow = true;
+    ribs.receiveShadow = true;
+
+    const fossil = new THREE.Group();
+    fossil.name = 'combatShellFossil';
+    fossil.add(ribs);
+    this.root.add(fossil);
+    this._combatFossil = fossil;
+    this._disposables.push(ribGeo, ribMat);
   }
 
   _buildForeground(ctx, _mats) {
