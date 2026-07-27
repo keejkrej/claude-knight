@@ -674,6 +674,11 @@ export class WorldSystem {
 
     const shrineStone = mats.clone('rock');
     shrineStone.color.setHex(0x87968f);
+    // This room has no practical light. A restrained cool ambient response
+    // keeps the individual masonry blocks legible without making the ruin glow
+    // or pulling it forward into the gameplay-value range.
+    shrineStone.emissive.setHex(0x1b3032);
+    shrineStone.emissiveIntensity = 0.38;
     const shrineGeos = [];
     // Only the left half of the old head survives. Individual voussoirs vary in
     // size and angle, keeping the ruin low in movement close-ups and avoiding a
