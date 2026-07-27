@@ -98,21 +98,22 @@ export class UiSystem {
       .ck-dash-guide strong { display:block; margin-bottom:3px;
                               font:600 11px/1.2 ui-serif, Georgia, serif;
                               letter-spacing:.25em; color:rgba(255,213,158,.78); }
-      .ck-intro { position:absolute; left:29%; bottom:40%; display:none; transform:translateX(-50%);
-                  min-width:min(690px, 68vw); padding:12px 28px 11px; text-align:center;
+      .ck-intro { position:absolute; left:26px; top:82px; display:none;
+                  width:min(410px, 42vw); padding:14px 20px 13px; text-align:left;
                   color:rgba(210,238,248,.94); text-transform:uppercase;
-                  border-top:1px solid rgba(127,167,189,.2);
-                  border-bottom:1px solid rgba(127,167,189,.2);
-                  background:linear-gradient(90deg, transparent, rgba(5,12,18,.94) 12%,
-                             rgba(5,12,18,.94) 88%, transparent);
+                  border-left:2px solid rgba(127,167,189,.42);
+                  background:linear-gradient(90deg, rgba(5,12,18,.88),
+                             rgba(5,12,18,.62) 72%, transparent);
                   text-shadow:0 2px 6px rgba(0,0,0,.96), 0 0 12px rgba(127,167,189,.22); }
       .ck-intro.shown { display:block; }
-      .ck-intro-goal { font:700 22px/1.2 ui-serif, Georgia, serif;
-                       letter-spacing:.15em; text-indent:.15em; color:#e7f6ff; }
-      .ck-intro-controls { display:flex; justify-content:center; gap:24px; margin-top:8px;
-                           font:700 17px/1.3 ui-monospace, "SF Mono", Menlo, monospace;
-                           letter-spacing:.025em; color:#d7effc; }
-      .ck-intro-controls span { white-space:nowrap; }
+      .ck-intro-goal { font:700 17px/1.25 ui-serif, Georgia, serif;
+                       letter-spacing:.13em; color:#e7f6ff; }
+      .ck-intro-controls { display:grid; gap:4px; margin-top:9px; }
+      .ck-intro-control { display:grid; grid-template-columns:74px 1fr; align-items:baseline; }
+      .ck-intro-action { font:600 12px/1.3 ui-serif, Georgia, serif;
+                         letter-spacing:.15em; color:rgba(247,196,127,.88); }
+      .ck-intro-keys { font:650 14px/1.3 ui-monospace, "SF Mono", Menlo, monospace;
+                       letter-spacing:.035em; color:rgba(215,239,252,.92); white-space:nowrap; }
     `;
     // CSS transitions advance on the wall clock, which lockstep does not control.
     // The shutter lands on an exact simulation step but at an arbitrary point on
@@ -179,9 +180,20 @@ export class UiSystem {
     introGoal.textContent = 'Find the amber shard · Go right →';
     const introControls = document.createElement('div');
     introControls.className = 'ck-intro-controls';
-    for (const label of ['Move  A D / ← →', 'Jump  Space / Z', 'Strike  X / J']) {
-      const control = document.createElement('span');
-      control.textContent = label;
+    for (const [action, keys] of [
+      ['Move', 'A D  /  ← →'],
+      ['Jump', 'Space  /  Z'],
+      ['Strike', 'X  /  J'],
+    ]) {
+      const control = document.createElement('div');
+      control.className = 'ck-intro-control';
+      const actionEl = document.createElement('span');
+      actionEl.className = 'ck-intro-action';
+      actionEl.textContent = action;
+      const keysEl = document.createElement('span');
+      keysEl.className = 'ck-intro-keys';
+      keysEl.textContent = keys;
+      control.append(actionEl, keysEl);
       introControls.appendChild(control);
     }
     this.introEl.append(introGoal, introControls);
