@@ -74,6 +74,9 @@ export const TAPES = {
   /** Minimum-height jump: a one-step tap. Variable jump height must make these differ. */
   'jump-tap': { name: 'jump-tap', spawn: 'chamber', steps: 420, events: [...hold('jump', 30, 1)] },
 
+  /** Fall far enough to trigger committed hard-landing recovery. */
+  'hard-land': { name: 'hard-land', spawn: 'chamberDrop', steps: 240, events: [] },
+
   /** Accelerate from rest to top speed, then release and coast to a stop. */
   'run-stop': { name: 'run-stop', spawn: 'chamber', steps: 600, events: [...hold('right', 30, 300)] },
 

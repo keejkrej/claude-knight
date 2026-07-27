@@ -75,6 +75,7 @@ export class PlayerSystem {
 
     this.gaitPhase = 0;
     this.landImpact = 0;
+    this.landRecovery = 0;
     this.deaths = 0;
     this.hitsTaken = 0;
 
@@ -112,6 +113,7 @@ export class PlayerSystem {
     if (this.dashCooldown > 0) this.dashCooldown--;
     if (this.inputLock > 0) this.inputLock--;
     if (this.landImpact > 0) this.landImpact--;
+    if (this.landRecovery > 0) this.landRecovery--;
 
     if (this.dead) {
       this._gravity(h);
@@ -143,6 +145,10 @@ export class PlayerSystem {
         this.landImpact = Math.min(20, Math.round(impact));
         ctx.events.emit('player:land', { x: b.x, y: b.y - b.h / 2, speed: impact });
       }
+      if (impact >= T.hardLandSpeed) {
+        this.landRecovery = T.hardLandSteps;
+        b.vx = 0;
+      }
     }
 
     this._hazards(ctx);
@@ -158,7 +164,7 @@ export class PlayerSystem {
     const inp = ctx.input;
     const total = T.attackStartupSteps + T.attackActiveSteps + T.attackRecoverySteps;
 
-    if (inp.pressed('attack') && this.attackTimer <= -T.attackCooldownSteps && this.dashTimer <= 0) {
+    if (inp.pressed('attack') && this.attackTimer <= -T.attackCooldownSteps && this.dashTimer <= 0 && this.landRecovery <= 0) {
       this.attackTimer = total;
       this.attackHit = false;
       this.swingId++;
@@ -200,6 +206,7 @@ export class PlayerSystem {
   _dash(h, ctx) {
     const T = TUNING;
     if (!ctx.input.pressed('dash')) return;
+    if (this.landRecovery > 0) return;
     if (!ctx.get('world').hasAbility('dash')) return;
     if (this.dashCooldown > 0 || this.dashTimer > 0 || this.inputLock > 0) return;
     this.dashTimer = T.dashSteps;
@@ -237,6 +244,10 @@ export class PlayerSystem {
 
     if (inp.pressed('jump')) this.jumpBuffer = T.jumpBufferSteps;
 
+    // Preserve a landing-time press through the short commitment instead of
+    // consuming it invisibly; it fires on the first actionable grounded step.
+    if (this.landRecovery > 0) return;
+
     if (this.jumpBuffer > 0) {
       if (this.coyote > 0) {
         b.vy = T.jumpVelocity;
@@ -263,7 +274,7 @@ export class PlayerSystem {
   _horizontal(h, ctx) {
     const T = TUNING;
     const b = this.body;
-    const ax = this.inputLock > 0 ? 0 : ctx.input.axisX;
+    const ax = this.inputLock > 0 || this.landRecovery > 0 ? 0 : ctx.input.axisX;
     const target = ax * T.runSpeed;
 
     if (b.grounded) {
@@ -308,6 +319,7 @@ export class PlayerSystem {
     else if (this.dashTimer > 0) this.state = 'dash';
     else if (this.wallSliding) this.state = 'wallSlide';
     else if (!b.grounded) this.state = b.vy > 0 ? 'rise' : 'fall';
+    else if (this.landRecovery > 0) this.state = 'land';
     else if (Math.abs(b.vx) > 0.3) this.state = 'run';
     else this.state = 'idle';
   }
@@ -433,6 +445,7 @@ export class PlayerSystem {
       dashCd: this.dashCooldown,
       attack: this.attackTimer,
       iframes: this.iframes,
+      landRecovery: this.landRecovery,
     };
   }
 

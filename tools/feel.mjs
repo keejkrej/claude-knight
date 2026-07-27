@@ -94,6 +94,13 @@ function measureRun(rows) {
   };
 }
 
+function measureLanding(rows) {
+  const l = live(rows);
+  const [start, len] = longestRun(l, (r) => r.state === 'land');
+  if (start < 0) return { error: 'hard drop never entered landing recovery' };
+  return { recovery: secs(len) };
+}
+
 function measureDash(rows) {
   const l = live(rows);
   const [start, len] = longestRun(l, (r) => r.state === 'dash');
@@ -262,6 +269,7 @@ try {
   const full = measureJump((await runTape('jump-full')).trace, 'jump-full');
   const tap = measureJump((await runTape('jump-tap')).trace, 'jump-tap');
   const run = measureRun((await runTape('run-stop')).trace);
+  const landing = measureLanding((await runTape('hard-land')).trace);
   const dash = measureDash((await runTape('dash')).trace);
   const wall = measureWall((await runTape('wall-jump')).trace);
   const nail = measureNail((await runTape('attack')).trace);
@@ -304,6 +312,7 @@ try {
     'run.topSpeed': run.topSpeed,
     'run.timeToTopSpeed': run.timeToTopSpeed,
     'run.stopDistance': run.stopDistance,
+    'landing.recovery': landing.recovery,
     'dash.distance': dash.distance,
     'dash.duration': dash.duration,
     'dash.cooldown': dash.cooldown,
@@ -342,10 +351,10 @@ try {
   }
   out.checks.push(connects);
 
-  if (args.verbose) out.measurements = { full, tap, run, dash, wall, nail, pogo, coyote, buffer };
+  if (args.verbose) out.measurements = { full, tap, run, landing, dash, wall, nail, pogo, coyote, buffer };
   else out.measurements = m;
 
-  const errs = [full, tap, run, dash, wall, nail, pogo, coyote, buffer].map((x) => x?.error).filter(Boolean);
+  const errs = [full, tap, run, landing, dash, wall, nail, pogo, coyote, buffer].map((x) => x?.error).filter(Boolean);
   if (errs.length) {
     out.ok = false;
     out.measurementErrors = errs;

@@ -57,6 +57,12 @@ the jump stops firing, and reports the widest lead that still works.
 | `run.timeToTopSpeed` | 0.05–0.14 s | Fast enough to feel direct, slow enough to have weight. |
 | `run.stopDistance` | 0.15–0.5 m | Slide after releasing the stick. Zero feels robotic; a metre feels like ice. |
 
+### Landing
+
+| target | range | why |
+|---|---|---|
+| `landing.recovery` | 0.09–0.11 s | A fall faster than 22 m/s has brief grounded commitment; ordinary jumps recover instantly. |
+
 ### Dash
 
 | target | range | why |

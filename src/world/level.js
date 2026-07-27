@@ -30,6 +30,8 @@
 export const SPAWNS = {
   start: [6, 2.93],
   chamber: [104, 0.43],
+  /** High over lane A's unchanged flat floor, for hard-landing measurement. */
+  chamberDrop: [104, 8.0],
   chamberLedge: [126, 0.43],
   chamberWall: [104, 20.43],
   chamberCeiling: [102, 40.43],

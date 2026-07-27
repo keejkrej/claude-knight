@@ -47,6 +47,8 @@ export const TUNING = {
   maxFallSpeed: 26,
   airAccel: 55,
   airDrag: 6,
+  hardLandSpeed: 22,
+  hardLandSteps: 12, // 0.10 s commitment after a long fall; normal jumps recover instantly
 
   // --- jump ----------------------------------------------------------------
   /** Apex height = jumpVelocity² / (2 · gravity) = 16.14² / 84 = 3.10 m. */
@@ -110,6 +112,7 @@ export const FEEL_TARGETS = {
   'run.topSpeed': { range: [8.2, 8.6], unit: 'm/s', doc: 'Steady-state ground speed.' },
   'run.timeToTopSpeed': { range: [0.05, 0.14], unit: 's', doc: 'Time from rest to 99% of top speed.' },
   'run.stopDistance': { range: [0.15, 0.5], unit: 'm', doc: 'Distance travelled after releasing the stick at top speed.' },
+  'landing.recovery': { range: [0.09, 0.11], unit: 's', doc: 'Grounded recovery after a fall faster than 22 m/s.' },
 
   'dash.distance': { range: [3.5, 4.3], unit: 'm', doc: 'Horizontal distance of a standing dash.' },
   'dash.duration': { range: [0.13, 0.17], unit: 's', doc: 'How long the dash state lasts.' },
