@@ -60,16 +60,25 @@ export class WorldSystem {
     // Play-space collision, extruded toward the camera so it has a lit face and
     // a visible depth edge rather than reading as a flat quad.
     const geos = [];
-    for (const s of LEVEL.solids) {
+    for (let solidIndex = 0; solidIndex < LEVEL.solids.length; solidIndex++) {
+      const s = LEVEL.solids[solidIndex];
       if (isChamber(s.x)) continue;
-      const g = new THREE.BoxGeometry(s.w, s.h, 2.4);
-      g.translate(s.x, s.y, -0.4);
+      let g = s.w > s.h
+        ? this._terrainProfileGeometry(s, solidIndex)
+        : new THREE.BoxGeometry(s.w, s.h, 2.4).translate(s.x, s.y, -0.4);
+      // ExtrudeGeometry is non-indexed while BoxGeometry is indexed, and the
+      // merge utility deliberately rejects a mixed batch. Normalise both here
+      // before assigning world-space UVs and combining the terrain draw call.
+      if (g.index) {
+        const indexed = g;
+        g = indexed.toNonIndexed();
+        indexed.dispose();
+      }
+      this._worldUv(g, 0.45);
       geos.push(g);
     }
     const merged = mergeGeometries(geos, false);
     for (const g of geos) g.dispose();
-    // Texture in world space so a 30 m floor and a 3 m platform share texel density.
-    this._worldUv(merged, 0.45);
     const mat = mats.clone('rock');
     mat.map.repeat.set(1, 1);
     const mesh = new THREE.Mesh(merged, mat);
@@ -130,6 +139,49 @@ export class WorldSystem {
     // of every parallax layer and hid the entire depth stack, which is most of
     // the art direction. Depth behind the play plane is the parallax stack's
     // job, and fog's — see _buildParallax.
+  }
+
+  /**
+   * Extruded visual profile for a horizontal collision box. The top edge and
+   * upper corners remain exact so the art never lies about where feet or wall
+   * probes land; only the non-gameplay underside gains an irregular silhouette.
+   */
+  _terrainProfileGeometry(s, solidIndex) {
+    const left = s.x - s.w / 2;
+    const right = s.x + s.w / 2;
+    const top = s.y + s.h / 2;
+    const bottom = s.y - s.h / 2;
+    const shoulder = Math.min(0.18, s.h * 0.24);
+    const insetLeft = 0.05 + ((solidIndex * 37 + 3) % 9) * 0.012;
+    const insetRight = 0.05 + ((solidIndex * 19 + 5) % 9) * 0.012;
+    const overhang = s.h < 1.25 ? 0.34 : 0.18;
+    const segments = Math.max(2, Math.ceil(s.w / 1.5));
+
+    const shape = new THREE.Shape();
+    shape.moveTo(left, top);
+    shape.lineTo(right, top);
+    shape.lineTo(right - insetRight, top - shoulder);
+    shape.lineTo(right - insetRight * 0.45, bottom + shoulder * 0.35);
+    for (let i = segments; i >= 0; i--) {
+      const t = i / segments;
+      const waveA = ((solidIndex * 31 + i * 17 + 7) % 13) / 12;
+      const waveB = ((solidIndex * 11 + i * 29 + 2) % 9) / 8;
+      const x = left + t * s.w + (waveA - 0.5) * Math.min(0.14, s.w / segments * 0.16);
+      const y = bottom - overhang * (0.25 + waveB * 0.75);
+      shape.lineTo(x, y);
+    }
+    shape.lineTo(left + insetLeft * 0.45, bottom + shoulder * 0.35);
+    shape.lineTo(left + insetLeft, top - shoulder);
+    shape.closePath();
+
+    const geo = new THREE.ExtrudeGeometry(shape, {
+      depth: 2.4,
+      bevelEnabled: false,
+      curveSegments: 1,
+      steps: 1,
+    });
+    geo.translate(0, 0, -1.6);
+    return geo;
   }
 
   _buildHazards(ctx, mats) {
