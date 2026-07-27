@@ -771,7 +771,16 @@ export class WorldSystem {
           (nearest, solid) => (!nearest || solid.bottom < nearest.bottom ? solid : nearest),
           null
         );
-      const light = new THREE.PointLight(PALETTE.lantern, l.intensity, l.radius, 1.8);
+      // These are physical point lights: the old single-digit intensities made
+      // the bulb emissive but left nearby stone and props almost unchanged.
+      // Raise candela while shortening reach so each fixture organizes a local
+      // pool instead of warming the whole corridor.
+      const light = new THREE.PointLight(
+        PALETTE.lantern,
+        l.intensity * 7.5,
+        l.radius * 0.72,
+        1.8
+      );
       light.position.set(displayX, l.y, 1.2);
       render.addLight(light);
       const bulb = new THREE.Mesh(
@@ -814,7 +823,13 @@ export class WorldSystem {
         fixtureGeos.push(poleGeo);
       }
       this._disposables.push(bulb.geometry);
-      this.lanterns.push({ light, bulb, base: l.intensity, originalBase: l.intensity, restsOverBench });
+      this.lanterns.push({
+        light,
+        bulb,
+        base: light.intensity,
+        originalBase: light.intensity,
+        restsOverBench,
+      });
     }
     const fixtureMerged = mergeGeometries(fixtureGeos, false);
     for (const geo of fixtureGeos) geo.dispose();
@@ -966,7 +981,11 @@ export class WorldSystem {
     this._benchWood.emissive.setHex(active ? 0x4a2715 : 0x000000);
     this._benchWood.emissiveIntensity = active ? 0.42 : 0;
     const benchLantern = this.lanterns?.find((lantern) => lantern.restsOverBench);
-    if (benchLantern) benchLantern.base = active ? 3.1 : benchLantern.originalBase;
+    if (benchLantern) {
+      benchLantern.base = active
+        ? benchLantern.originalBase * 1.15
+        : benchLantern.originalBase;
+    }
   }
 
   _syncProgressionPresentation() {
