@@ -1,0 +1,33 @@
+{
+  "name": "claude-knight",
+  "version": "0.1.0",
+  "description": "A 2.5D Hollow-Knight-like starring Clawde, the orange crab. No art assets — everything procedural.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview --port 4173",
+    "shot": "node tools/capture.mjs",
+    "shots": "node tools/shotset.mjs",
+    "baseline": "node tools/baseline.mjs",
+    "feel": "node tools/feel.mjs",
+    "replay": "node tools/replay.mjs",
+    "solvable": "node tools/solvable.mjs",
+    "profile": "node tools/profile.mjs",
+    "verify": "node tools/verify.mjs",
+    "verify:fast": "node tools/verify.mjs --fast",
+    "verify:full": "node tools/verify.mjs --full",
+    "bless": "node tools/replay.mjs --bless && node tools/baseline.mjs --bless",
+    "sheet": "node tools/shotset.mjs && node tools/contactsheet.mjs",
+    "postinstall": "playwright install chromium --no-shell || true"
+  },
+  "dependencies": {
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "playwright": "^1.61.1",
+    "pngjs": "^7.0.0",
+    "vite": "^7.3.6"
+  }
+}

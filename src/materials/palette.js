@@ -1,0 +1,86 @@
+/**
+ * The palette is the art direction, in one file.
+ *
+ * Hollow Knight's look is not "blue" — it is a *disciplined* three-value system:
+ * a near-black foreground that reads only as silhouette, a mid-value desaturated
+ * cool playfield, and a small number of saturated accents that always mean
+ * something (a light source, a hazard, the player). Adding a fourth competing
+ * hue is the fastest way to lose it.
+ *
+ * Clawde is the one warm object on screen. That is deliberate: the eye should
+ * find the player instantly in any frame, and complementary orange against
+ * teal is the strongest tool available for it. Do not tint the environment
+ * orange — it costs the player their own contrast.
+ */
+
+/**
+ * ────────────────────────────────────────────────────────────────────────────
+ * ALBEDO IS NOT THE FINAL COLOUR.
+ *
+ * The lit values below are surface *reflectance* — what fraction of incoming
+ * light the material returns. They go through lighting (×), ACES tone mapping
+ * and the grade before anyone sees them, and every one of those steps darkens.
+ * Authoring them at the intended on-screen darkness is the single easiest way
+ * to end up with a black screen, and it was how the first version of this file
+ * was wrong: rock at 0x131b2b rendered at luminance 8 out of 255.
+ *
+ * Rule: keep lit albedo in 0.05–0.7 (roughly 0x30 to 0xd0 per channel) and get
+ * the darkness from exposure and the grade, where it belongs. The UNLIT values
+ * — background planes, foreground silhouettes — are different: those skip
+ * lighting entirely, so they are close to final and are authored dark on purpose.
+ * ────────────────────────────────────────────────────────────────────────────
+ */
+export const PALETTE = {
+  /** UNLIT. Foreground occluders — near-black, faintly blue, pure shape. */
+  foreground: 0x0a0f1a,
+  foregroundRim: 0x2a4a63,
+
+  /** LIT. Playfield rock — the surfaces Clawde actually stands on. */
+  rockDark: 0x36445c,
+  rockMid: 0x54658a,
+  rockLight: 0x8496b8,
+  rockMoss: 0x4e7a6e,
+
+  /** UNLIT. Background planes, in order of increasing distance. Each is cooler,
+   *  lower contrast and closer to the fog colour than the one in front of it. */
+  bg: [0x141c31, 0x18223b, 0x1c2947, 0x223256, 0x293e68, 0x324c7c],
+
+  /** Atmosphere. Fog colour must equal the furthest background plane, or that
+   *  plane's silhouette pops out of the haze it is supposed to dissolve into. */
+  fog: 0x324c7c,
+  ambientSky: 0x5f9cc4,
+  ambientGround: 0x1b2536,
+
+  /** Light. Key is cool moonlight; practicals are warm and rare. */
+  key: 0x9fd4f0,
+  fill: 0x2e5f85,
+  lantern: 0xffb066,
+  soul: 0xdff3ff,
+
+  /** Clawde. Claude's crab orange, plus the darker shell shadow and pale belly. */
+  crabShell: 0xd97757,
+  crabShellDark: 0x8c4530,
+  crabShellLight: 0xf0a882,
+  crabBelly: 0xf4e3d7,
+  crabEye: 0x0b0d12,
+  crabEyeGlint: 0xffffff,
+
+  /** Enemies read as bone/husk — desaturated, never orange. */
+  husk: 0xb9b3a4,
+  huskDark: 0x5c584e,
+
+  /** Accents that always mean something. */
+  hazard: 0xd94f4f,
+  damage: 0xff6b6b,
+  nail: 0xe8f4ff,
+};
+
+/** 0xRRGGBB -> [r,g,b] in 0..1 linear-ish sRGB values for DataTexture writes. */
+export const rgb = (hex) => [((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255];
+
+export const mixHex = (a, b, t) => {
+  const [ar, ag, ab] = rgb(a);
+  const [br, bg, bb] = rgb(b);
+  const c = (x, y) => Math.round((x + (y - x) * t) * 255);
+  return (c(ar, br) << 16) | (c(ag, bg) << 8) | c(ab, bb);
+};

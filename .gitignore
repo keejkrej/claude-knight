@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.tmp/
+*.log
+.DS_Store
+
+# All captures, including shots/base — the blessed per-pixel reference.
+#
+# Committing it was tried: 13 PNGs is ~14 MB, and `npm run bless` rewrites all
+# of them, so a long session that blesses fifty times leaves half a gigabyte of
+# dead blobs in history. The pixel gate is a within-workspace tripwire, which is
+# what the iteration loop actually needs; on a fresh clone it skips and says to
+# run `npm run bless` once.
+#
+# The simulation goldens in tools/golden/ ARE committed — they are 4 KB of hex
+# and they carry the gameplay contract across machines.
+shots/

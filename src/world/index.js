@@ -1,0 +1,320 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { LEVEL, isChamber } from './level.js';
+import { PALETTE } from '../materials/palette.js';
+
+/**
+ * The cavern: collision geometry, the parallax stack, practicals, and props.
+ *
+ * Depth in this game is made of exactly three things, in order of importance:
+ *   1. the parallax stack — each plane cooler, hazier and lower contrast,
+ *   2. fog, whose colour must equal the furthest plane's colour,
+ *   3. a sparse near-black foreground that occludes.
+ * More lights do not add depth. More planes do.
+ */
+export class WorldSystem {
+  static id = 'world';
+  static deps = ['render', 'materials'];
+
+  constructor() {
+    this.solids = [];
+    this.hazards = [];
+    this._disposables = [];
+    this._stage = 'none';
+  }
+
+  async init(ctx) {
+    this.ctx = ctx;
+    const mats = ctx.get('materials');
+    const root = new THREE.Group();
+    root.name = 'world';
+    this.root = root;
+    ctx.scene.add(root);
+
+    this.solids = LEVEL.solids.map((s) => ({ ...s, left: s.x - s.w / 2, right: s.x + s.w / 2, bottom: s.y - s.h / 2, top: s.y + s.h / 2 }));
+    this.hazards = LEVEL.hazards.map((h) => ({ ...h, left: h.x - h.w / 2, right: h.x + h.w / 2, bottom: h.y - h.h / 2, top: h.y + h.h / 2 }));
+
+    this._buildTerrain(ctx, mats);
+    this._buildHazards(ctx, mats);
+    this._buildParallax(ctx, mats);
+    this._buildForeground(ctx, mats);
+    this._buildProps(ctx, mats);
+    this._buildLanterns(ctx);
+    this._buildMotes(ctx);
+  }
+
+  // ------------------------------------------------------------------ geometry
+
+  _buildTerrain(ctx, mats) {
+    // Play-space collision, extruded toward the camera so it has a lit face and
+    // a visible depth edge rather than reading as a flat quad.
+    const geos = [];
+    for (const s of LEVEL.solids) {
+      if (isChamber(s.x)) continue;
+      const g = new THREE.BoxGeometry(s.w, s.h, 2.4);
+      g.translate(s.x, s.y, -0.4);
+      geos.push(g);
+    }
+    const merged = mergeGeometries(geos, false);
+    for (const g of geos) g.dispose();
+    // Texture in world space so a 30 m floor and a 3 m platform share texel density.
+    this._worldUv(merged, 0.45);
+    const mat = mats.clone('rock');
+    mat.map.repeat.set(1, 1);
+    const mesh = new THREE.Mesh(merged, mat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mesh.name = 'terrain';
+    this.root.add(mesh);
+    this._disposables.push(merged);
+
+    // There is deliberately NO backdrop plane here. An earlier version put one
+    // at z=-6.5 to stop fog showing through gaps in the floor; it sat in front
+    // of every parallax layer and hid the entire depth stack, which is most of
+    // the art direction. Depth behind the play plane is the parallax stack's
+    // job, and fog's — see _buildParallax.
+  }
+
+  _buildHazards(ctx, mats) {
+    const geos = [];
+    // this.hazards, not LEVEL.hazards: the level data holds centres and sizes,
+    // and the derived edges (bottom/top/left/right) are added when it is loaded.
+    for (const h of this.hazards) {
+      if (isChamber(h.x)) continue;
+      const n = Math.max(2, Math.round(h.w / 0.42));
+      for (let i = 0; i < n; i++) {
+        const g = new THREE.ConeGeometry(0.19, h.h * 1.5, 4);
+        g.translate(h.x - h.w / 2 + (i + 0.5) * (h.w / n), h.bottom + h.h * 0.75, -0.4);
+        geos.push(g);
+      }
+    }
+    if (!geos.length) return;
+    const merged = mergeGeometries(geos, false);
+    for (const g of geos) g.dispose();
+    const mesh = new THREE.Mesh(merged, mats.get('hazard'));
+    mesh.castShadow = true;
+    mesh.name = 'hazards';
+    this.root.add(mesh);
+    this._disposables.push(merged);
+  }
+
+  _buildParallax(ctx, mats) {
+    const layers = ctx.config.q.parallaxLayers;
+    const rng = ctx.rng.fork();
+    this.parallax = [];
+
+    for (let i = 0; i < layers; i++) {
+      const t = i / Math.max(1, layers - 1);
+      const z = -8 - Math.pow(i + 1, 1.9) * 4.5;
+      const scale = 1 + t * 2.6;
+      const geos = [];
+      const span = LEVEL.bounds.maxX - LEVEL.bounds.minX + 60;
+      const count = Math.round(16 + t * 10);
+
+      for (let n = 0; n < count; n++) {
+        const x = LEVEL.bounds.minX - 30 + (n + rng.range(-0.35, 0.35)) * (span / count);
+        // Alternate columns rising from below and stalactites hanging down, so
+        // the plane has a top and bottom silhouette rather than one flat skyline.
+        const up = rng.float() > 0.38;
+        const w = rng.range(1.6, 4.4) * scale;
+        const h = rng.range(6, 20) * scale;
+        const g = new THREE.CylinderGeometry(w * rng.range(0.15, 0.4), w * 0.5, h, 5, 1);
+        g.rotateY(rng.range(0, Math.PI));
+        if (!up) g.rotateZ(Math.PI);
+        g.translate(x, up ? -3 + h / 2 : 24 - h / 2, 0);
+        geos.push(g);
+      }
+
+      const merged = mergeGeometries(geos, false);
+      for (const g of geos) g.dispose();
+      const mesh = new THREE.Mesh(merged, mats.get(`bg${Math.min(i, PALETTE.bg.length - 1)}`));
+      mesh.position.z = z;
+      mesh.renderOrder = -100 + i;
+      mesh.name = `parallax${i}`;
+      this.root.add(mesh);
+      this._disposables.push(merged);
+      this.parallax.push(mesh);
+    }
+  }
+
+  _buildForeground(ctx, mats) {
+    // Sparse near-black occluders. They must never cover a surface Clawde can
+    // stand on — an unreadable platform is worse than a flat-looking frame.
+    const rng = ctx.rng.fork();
+    const geos = [];
+    for (let i = 0; i < 14; i++) {
+      const x = LEVEL.bounds.minX + rng.float() * (LEVEL.bounds.maxX - LEVEL.bounds.minX);
+      const fromTop = rng.float() > 0.55;
+      const w = rng.range(1.6, 5.0);
+      const h = rng.range(3.0, 7.5);
+      const g = new THREE.CylinderGeometry(w * 0.12, w * 0.5, h, 5, 1);
+      if (fromTop) g.rotateZ(Math.PI);
+      g.rotateY(rng.range(0, Math.PI));
+      g.translate(x, fromTop ? 20 - h / 2 : -3.5 + h / 2, 0);
+      geos.push(g);
+    }
+    const merged = mergeGeometries(geos, false);
+    for (const g of geos) g.dispose();
+    const mesh = new THREE.Mesh(merged, mats.get('foreground'));
+    mesh.position.z = 5.5;
+    mesh.renderOrder = 100;
+    mesh.name = 'foreground';
+    this.root.add(mesh);
+    this._disposables.push(merged);
+  }
+
+  _buildProps(ctx, mats) {
+    // Bench: the one warm, safe silhouette in the level.
+    const b = LEVEL.bench;
+    const bench = new THREE.Group();
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.16, 0.7), mats.solid('bench', { color: 0x6a5340, roughness: 0.7 }));
+    seat.position.set(0, 0.62, 0);
+    const backRest = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.0, 0.14), mats.solid('bench', { color: 0x6a5340 }));
+    backRest.position.set(0, 1.12, -0.28);
+    for (const m of [seat, backRest]) {
+      m.castShadow = true;
+      m.receiveShadow = true;
+      bench.add(m);
+    }
+    bench.position.set(b.x, b.y, 0);
+    this.root.add(bench);
+
+    // Goal marker: a soul-coloured gate glow.
+    const g = LEVEL.goal;
+    const gate = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 3.2), mats.get('glow'));
+    gate.position.set(g.x, g.y + 0.8, -0.5);
+    gate.name = 'goal';
+    this.root.add(gate);
+    this._disposables.push(gate.geometry);
+    this.goalMesh = gate;
+  }
+
+  _buildLanterns(ctx) {
+    const render = ctx.get('render');
+    this.lanterns = [];
+    for (const l of LEVEL.lanterns) {
+      if (isChamber(l.x)) continue;
+      const light = new THREE.PointLight(PALETTE.lantern, l.intensity, l.radius, 1.8);
+      light.position.set(l.x, l.y, 1.2);
+      render.addLight(light);
+      const bulb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.16, 12, 10),
+        ctx.get('materials').solid('lanternBulb', {
+          color: PALETTE.lantern,
+          emissive: PALETTE.lantern,
+          emissiveIntensity: 4,
+          roughness: 0.3,
+        })
+      );
+      bulb.position.copy(light.position);
+      this.root.add(bulb);
+      this._disposables.push(bulb.geometry);
+      this.lanterns.push({ light, bulb, base: l.intensity });
+    }
+  }
+
+  _buildMotes(ctx) {
+    const n = ctx.config.q.motes;
+    const rng = ctx.rng.fork();
+    const pos = new Float32Array(n * 3);
+    this._motePhase = new Float32Array(n * 2);
+    for (let i = 0; i < n; i++) {
+      pos[i * 3] = LEVEL.bounds.minX + rng.float() * (LEVEL.bounds.maxX - LEVEL.bounds.minX);
+      pos[i * 3 + 1] = rng.range(LEVEL.bounds.minY, LEVEL.bounds.maxY);
+      pos[i * 3 + 2] = rng.range(-16, 3);
+      this._motePhase[i * 2] = rng.range(0, Math.PI * 2);
+      this._motePhase[i * 2 + 1] = rng.range(0.15, 0.7);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const mat = new THREE.PointsMaterial({
+      color: PALETTE.soul,
+      size: 0.055,
+      sizeAttenuation: true,
+      transparent: true,
+      opacity: 0.55,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: true,
+    });
+    this.motes = new THREE.Points(geo, mat);
+    this.motes.name = 'motes';
+    this.motes.frustumCulled = false;
+    this.root.add(this.motes);
+    this._disposables.push(geo, mat);
+    this._moteBase = pos.slice();
+  }
+
+  /** Project box UVs into world space so texel density is uniform everywhere. */
+  _worldUv(geo, scale) {
+    const pos = geo.attributes.position;
+    const nor = geo.attributes.normal;
+    const uv = new Float32Array(pos.count * 2);
+    for (let i = 0; i < pos.count; i++) {
+      const nx = Math.abs(nor.getX(i));
+      const ny = Math.abs(nor.getY(i));
+      const nz = Math.abs(nor.getZ(i));
+      let u, v;
+      if (nz >= nx && nz >= ny) {
+        u = pos.getX(i);
+        v = pos.getY(i);
+      } else if (nx >= ny) {
+        u = pos.getZ(i);
+        v = pos.getY(i);
+      } else {
+        u = pos.getX(i);
+        v = pos.getZ(i);
+      }
+      uv[i * 2] = u * scale;
+      uv[i * 2 + 1] = v * scale;
+    }
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  }
+
+  // ------------------------------------------------------------------ runtime
+
+  /** Presentation only — motes and lantern flicker never touch gameplay. */
+  update(dt, ctx) {
+    const t = ctx.time.elapsed;
+    if (this.motes) {
+      const p = this.motes.geometry.attributes.position;
+      const base = this._moteBase;
+      for (let i = 0; i < p.count; i++) {
+        const ph = this._motePhase[i * 2];
+        const sp = this._motePhase[i * 2 + 1];
+        p.array[i * 3] = base[i * 3] + Math.sin(t * sp + ph) * 0.5;
+        p.array[i * 3 + 1] = base[i * 3 + 1] + Math.sin(t * sp * 0.6 + ph * 1.7) * 0.35 + ((t * sp * 0.1) % 1) * 0.4;
+      }
+      p.needsUpdate = true;
+    }
+    for (let i = 0; i < (this.lanterns?.length ?? 0); i++) {
+      const l = this.lanterns[i];
+      // Flicker never reaches zero: a point light whose visible count changes is
+      // a shader permutation key change, which costs a full recompile stall.
+      l.light.intensity = l.base * (0.88 + 0.12 * Math.sin(t * 5.3 + i * 2.1) * Math.sin(t * 2.7 + i));
+    }
+  }
+
+  /** Static queries used by physics and enemies. */
+  solidsInRange(minX, maxX) {
+    return this.solids.filter((s) => s.right >= minX && s.left <= maxX);
+  }
+
+  debugStage(name) {
+    this._stage = name;
+  }
+
+  snapshot() {
+    return { stage: this._stage };
+  }
+
+  reset() {
+    this._stage = 'none';
+  }
+
+  dispose() {
+    for (const d of this._disposables) d.dispose?.();
+    this._disposables.length = 0;
+    this.root?.removeFromParent();
+  }
+}
