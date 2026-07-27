@@ -50,18 +50,23 @@ export class RenderSystem {
     // frame ourselves and the numbers mean what the profiler assumes they mean.
     this.renderer.info.autoReset = false;
 
-    scene.background = new THREE.Color(PALETTE.fog);
+    // The palette's far-plane colour is intentionally light enough to remain
+    // useful as albedo. The actual air in the cavern is darker: fogging every
+    // successive parallax plane toward this neutral blue creates recession
+    // instead of lifting the whole background into one bright paper layer.
+    this.cavernFog = new THREE.Color(0x35464f);
+    scene.background = this.cavernFog;
     // Near plane deliberately close to the play plane's camera distance: the
     // parallax stack must start dissolving immediately, or the far layers read
     // as flat cut-outs at the same depth as the ones in front of them.
-    scene.fog = new THREE.Fog(PALETTE.fog, 18, 72);
+    scene.fog = new THREE.Fog(this.cavernFog, 17, 68);
 
     // --- lights -------------------------------------------------------------
     // Intensities are in three's physical units (r155+). A moonlit cavern wants
     // a bright key and a genuinely present ambient — dial the final darkness in
     // with exposure and the grade, not by starving the lights, or every surface
     // loses its shading gradient before it loses its brightness.
-    this.hemi = new THREE.HemisphereLight(PALETTE.ambientSky, PALETTE.ambientGround, 1.25);
+    this.hemi = new THREE.HemisphereLight(PALETTE.ambientSky, PALETTE.ambientGround, 1.15);
     scene.add(this.hemi);
 
     this.key = new THREE.DirectionalLight(PALETTE.key, 2.6);
@@ -90,6 +95,13 @@ export class RenderSystem {
     this.rim = new THREE.DirectionalLight(PALETTE.ambientSky, 1.4);
     this.rim.position.set(6, 4, -14);
     scene.add(this.rim);
+
+    // A restrained moving pool reserves local value contrast for Clawde and
+    // the surface under him. It casts no shadow and affects only presentation;
+    // the player's deterministic body remains the authoritative position.
+    this.playerCavity = new THREE.PointLight(0x9fb8c1, 2.35, 9.5, 1.8);
+    this.playerCavity.position.set(0, 2.2, 3.8);
+    scene.add(this.playerCavity);
 
     // --- post ---------------------------------------------------------------
     this.composer = new EffectComposer(this.renderer);
@@ -137,6 +149,10 @@ export class RenderSystem {
     this.key.position.set(c.position.x - 8, this.key.target.position.y + 14, 12);
     this.key.target.updateMatrixWorld();
     this.rim.position.set(c.position.x + 6, c.position.y + 4, -14);
+    const player = ctx.peek('player');
+    if (player?.body) {
+      this.playerCavity.position.set(player.body.x, player.body.y + 1.25, 3.8);
+    }
     if (this.grade) this.grade.uniforms.uTime.value = ctx.time.elapsed;
   }
 
