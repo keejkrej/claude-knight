@@ -48,6 +48,7 @@ export class WorldSystem {
     };
 
     this._buildTerrain(ctx, mats);
+    this._buildOpeningWaystation(mats);
     this._buildHazards(ctx, mats);
     this._buildParallax(ctx, mats);
     this._buildForeground(ctx, mats);
@@ -208,6 +209,81 @@ export class WorldSystem {
     mesh.name = 'hazards';
     this.root.add(mesh);
     this._disposables.push(merged);
+  }
+
+  _buildOpeningWaystation(mats) {
+    // The opening shelf is a surviving piece of the old road's timberwork.
+    // It stays behind the gameplay plane and keys directly into the shelf's
+    // underside, explaining one elevation without stamping scaffolds everywhere.
+    const beamGeos = [];
+    const jointGeos = [];
+    const addBeam = (x1, y1, x2, y2, thickness = 0.16) => {
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const length = Math.hypot(dx, dy);
+      const geo = new THREE.BoxGeometry(length, thickness, 0.52);
+      geo.rotateZ(Math.atan2(dy, dx));
+      geo.translate((x1 + x2) / 2, (y1 + y2) / 2, -1.55);
+      beamGeos.push(geo);
+    };
+    const addJoint = (x, y, radius = 0.075) => {
+      const indexed = new THREE.CylinderGeometry(radius, radius, 0.58, 8);
+      const geo = indexed.toNonIndexed();
+      indexed.dispose();
+      geo.rotateX(Math.PI / 2);
+      geo.translate(x, y, -1.22);
+      jointGeos.push(geo);
+    };
+
+    // Posts sit beneath the collision shelf's actual edges. One diagonal carries
+    // lateral load; the missing opposite brace makes the ruin asymmetrical.
+    addBeam(14.02, 2.62, 14.18, 5.18, 0.16);
+    addBeam(16.92, 2.62, 16.78, 5.18, 0.15);
+    addBeam(13.88, 5.08, 17.12, 5.08, 0.17);
+    addBeam(14.12, 2.82, 16.72, 4.94, 0.12);
+    addBeam(16.82, 4.18, 16.18, 5.02, 0.1);
+
+    for (const [x, y] of [
+      [14.16, 5.08],
+      [16.8, 5.08],
+      [16.76, 4.22],
+    ]) addJoint(x, y);
+
+    // Rough stone shoes visibly anchor the posts to the floor.
+    for (const [x, scaleX] of [[14.04, 1.0], [16.9, 0.86]]) {
+      const footing = new THREE.DodecahedronGeometry(0.24, 0);
+      footing.scale(scaleX, 0.62, 1.25);
+      footing.rotateZ(x < 15 ? -0.08 : 0.11);
+      footing.translate(x, 2.62, -1.42);
+      jointGeos.push(footing);
+    }
+
+    const beamMerged = mergeGeometries(beamGeos, false);
+    const jointMerged = mergeGeometries(jointGeos, false);
+    for (const geo of [...beamGeos, ...jointGeos]) geo.dispose();
+    const timberMat = mats.solid('waystationTimber', {
+      color: 0x72543e,
+      emissive: 0x72543e,
+      emissiveIntensity: 0.7,
+      roughness: 0.88,
+    });
+    const jointMat = mats.solid('waystationJoints', {
+      color: 0x778079,
+      roughness: 0.68,
+      metalness: 0.35,
+    });
+    const beams = new THREE.Mesh(beamMerged, timberMat);
+    beams.name = 'openingWaystationTimber';
+    beams.receiveShadow = true;
+    const joints = new THREE.Mesh(jointMerged, jointMat);
+    joints.name = 'openingWaystationJoints';
+    joints.castShadow = true;
+    const waystation = new THREE.Group();
+    waystation.name = 'openingWaystation';
+    waystation.add(beams, joints);
+    this.root.add(waystation);
+    this._openingWaystation = waystation;
+    this._disposables.push(beamMerged, jointMerged);
   }
 
   _buildParallax(ctx, mats) {
@@ -772,6 +848,7 @@ export class WorldSystem {
       const camera = ctx.camera;
       const distance = camera.position.z - this._foregroundEdges[0].position.z;
       const visible = distance > 6;
+      if (this._openingWaystation) this._openingWaystation.visible = visible;
       const halfHeight = Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)) * distance;
       const halfWidth = halfHeight * camera.aspect;
       this._foregroundEdges[0].visible = visible;
