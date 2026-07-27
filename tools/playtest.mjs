@@ -53,6 +53,10 @@ try {
   };
 
   const start = await snap();
+  const openingGuide = await page.evaluate(() => ({
+    text: document.querySelector('.ck-intro')?.textContent ?? '',
+    shown: document.querySelector('.ck-intro')?.classList.contains('shown') ?? false,
+  }));
 
   await page.evaluate(() => {
     window.__ENGINE__.input.enabled = true;
@@ -60,6 +64,9 @@ try {
   await page.keyboard.down('d');
   await waitSteps(90); // 0.75 s of running
   const afterRun = await snap();
+  const guideAfterRun = await page.evaluate(
+    () => document.querySelector('.ck-intro')?.classList.contains('shown') ?? true
+  );
 
   await page.keyboard.down('Space');
   await waitSteps(30);
@@ -121,7 +128,9 @@ try {
 
   Object.assign(out, {
     start,
+    openingGuide,
     afterRun,
+    guideAfterRun,
     afterJump,
     afterAttack,
     afterRespawn,
@@ -138,6 +147,8 @@ try {
     ['input reaches the player', out.metresMoved > 2],
     ['jump leaves the ground', out.heightGained > 0.5],
     ['simulation advances', out.stepsAdvanced > 100],
+    ['opening explains objective and controls', openingGuide.shown && /amber shard/i.test(openingGuide.text) && /jump/i.test(openingGuide.text) && /strike/i.test(openingGuide.text)],
+    ['opening guide clears after moving', !guideAfterRun],
     ['lethal damage respawns the player', !afterRespawn.dead && afterRespawn.hp === 5 && afterRespawn.deaths === 1],
     ['falling out of the world respawns the player', !afterVoidRespawn.dead && afterVoidRespawn.hp === 5 && afterVoidRespawn.y > 0 && afterVoidRespawn.deaths === 2],
     ['bench becomes the respawn checkpoint', !afterCheckpointRespawn.dead && afterCheckpointRespawn.hp === 5 && Math.abs(afterCheckpointRespawn.x - 57) < 2 && afterCheckpointRespawn.deaths === 3],

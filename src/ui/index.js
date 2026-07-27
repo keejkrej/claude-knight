@@ -82,6 +82,21 @@ export class UiSystem {
                        letter-spacing:.24em; text-indent:.24em; text-transform:uppercase;
                        text-shadow:0 0 12px rgba(255,176,102,.58); }
       .ck-checkpoint.shown { display:block; }
+      .ck-intro { position:absolute; left:29%; bottom:40%; display:none; transform:translateX(-50%);
+                  min-width:min(900px, 78vw); padding:19px 42px 18px; text-align:center;
+                  color:rgba(210,238,248,.94); text-transform:uppercase;
+                  border-top:1px solid rgba(127,167,189,.2);
+                  border-bottom:1px solid rgba(127,167,189,.2);
+                  background:linear-gradient(90deg, transparent, rgba(5,12,18,.94) 12%,
+                             rgba(5,12,18,.94) 88%, transparent);
+                  text-shadow:0 2px 6px rgba(0,0,0,.96), 0 0 12px rgba(127,167,189,.22); }
+      .ck-intro.shown { display:block; }
+      .ck-intro-goal { font:700 28px/1.2 ui-serif, Georgia, serif;
+                       letter-spacing:.15em; text-indent:.15em; color:#e7f6ff; }
+      .ck-intro-controls { display:flex; justify-content:center; gap:36px; margin-top:11px;
+                           font:700 24px/1.3 ui-monospace, "SF Mono", Menlo, monospace;
+                           letter-spacing:.025em; color:#d7effc; }
+      .ck-intro-controls span { white-space:nowrap; }
     `;
     // CSS transitions advance on the wall clock, which lockstep does not control.
     // The shutter lands on an exact simulation step but at an arbitrary point on
@@ -134,6 +149,21 @@ export class UiSystem {
     this.checkpointEl.setAttribute('role', 'status');
     host.appendChild(this.checkpointEl);
 
+    this.introEl = document.createElement('div');
+    this.introEl.className = 'ck-intro shown';
+    const introGoal = document.createElement('div');
+    introGoal.className = 'ck-intro-goal';
+    introGoal.textContent = 'Find the amber shard · Go right →';
+    const introControls = document.createElement('div');
+    introControls.className = 'ck-intro-controls';
+    for (const label of ['Move  A D / ← →', 'Jump  Space / Z', 'Strike  X / J']) {
+      const control = document.createElement('span');
+      control.textContent = label;
+      introControls.appendChild(control);
+    }
+    this.introEl.append(introGoal, introControls);
+    host.appendChild(this.introEl);
+
     this.unsubscribers.push(ctx.events.on('player:damaged', (e) => {
       this.setHp(e.hp);
       this.flash();
@@ -183,6 +213,7 @@ export class UiSystem {
   update(dt, ctx) {
     const p = ctx.peek('player');
     if (p && this._state === 'clean' && p.hp !== this.hp) this.setHp(p.hp);
+    this.introEl.classList.toggle('shown', !!p && p.body.x < 9 && !this.completed);
   }
 
   snapshot() {
@@ -194,6 +225,7 @@ export class UiSystem {
     this.setHp(TUNING.maxHp);
     this.hideCompletion();
     this.checkpointEl.classList.remove('shown');
+    this.introEl.classList.add('shown');
   }
 
   dispose() {
