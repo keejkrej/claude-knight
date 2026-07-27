@@ -21,6 +21,7 @@ const HUSK = {
   aggroRange: 6.5,
   loseRange: 10.0,
   contactDamage: 1,
+  alertSteps: 42,
   staggerSteps: 22,
   knockback: 6.5,
   deathSteps: 45,
@@ -102,7 +103,7 @@ function buildHusk(materials) {
 
   geos.push(bodyGeo, carapaceGeo, maskGeo, beakGeo);
   g.add(body, carapace, mask, beak, eyes, spines);
-  return { root: g, body, mask, legs, _geos: geos };
+  return { root: g, body, mask, spines, legs, _geos: geos };
 }
 
 class Husk {
@@ -130,6 +131,7 @@ class Husk {
     this.dead = false;
     this.deathTimer = 0;
     this.stagger = 0;
+    this.alert = 0;
     this.facing = -1;
     this.state = 'patrol';
     this.gait = 0;
@@ -198,10 +200,18 @@ class Husk {
       const dist = Math.abs(dx);
       const dy = Math.abs(player.body.y - b.y);
 
-      if (!this.aggro && dist < HUSK.aggroRange && dy < 3) this.aggro = true;
+      if (!this.aggro && dist < HUSK.aggroRange && dy < 3) {
+        this.aggro = true;
+        this.alert = HUSK.alertSteps;
+      }
       else if (this.aggro && dist > HUSK.loseRange) this.aggro = false;
 
-      if (this.aggro && !player.dead) {
+      if (this.alert > 0) {
+        this.alert--;
+        this.state = 'alert';
+        this.facing = Math.sign(dx) || this.facing;
+        b.vx *= 0.72;
+      } else if (this.aggro && !player.dead) {
         this.state = 'chase';
         this.facing = Math.sign(dx) || this.facing;
         b.vx = this.facing * HUSK.chaseSpeed;
@@ -234,18 +244,20 @@ class Husk {
     // Contact damage, routed through the arbiter so it dedups and emits like
     // every other hit.
     this.swingId++;
-    ctx.peek('combat')?.strike({
-      owner: this.id,
-      team: 'enemy',
-      swing: this.swingId,
-      dir: 'side',
-      facing: this.facing,
-      x: b.x,
-      y: b.y,
-      reach: HUSK.width,
-      width: HUSK.height,
-      damage: HUSK.contactDamage,
-    });
+    if (this.state !== 'alert') {
+      ctx.peek('combat')?.strike({
+        owner: this.id,
+        team: 'enemy',
+        swing: this.swingId,
+        dir: 'side',
+        facing: this.facing,
+        x: b.x,
+        y: b.y,
+        reach: HUSK.width,
+        width: HUSK.height,
+        damage: HUSK.contactDamage,
+      });
+    }
   }
 
   pose(alpha, t) {
@@ -263,10 +275,22 @@ class Husk {
     }
     r.scale.setScalar(1);
     r.scale.x = this.facing;
+    this.rig.mask.rotation.z = -0.28;
+    this.rig.mask.position.y = 0.22;
+    this.rig.spines.scale.setScalar(1);
     if (this.state === 'stagger') {
       // Hold a readable recoil silhouette even while hitstop freezes simulation.
       r.rotation.z = -Math.sign(b.vx || this.facing) * 0.24;
       r.scale.y = 0.84;
+    } else if (this.state === 'alert') {
+      const k = 1 - this.alert / HUSK.alertSteps;
+      const flare = Math.sin(k * Math.PI);
+      r.rotation.z = -this.facing * (0.2 + flare * 0.16);
+      r.scale.x = this.facing * (1.12 - k * 0.12);
+      r.scale.y = 0.7 + k * 0.3;
+      this.rig.mask.rotation.z = -0.28 + flare * 0.5;
+      this.rig.mask.position.y = 0.22 + flare * 0.2;
+      this.rig.spines.scale.y = 1 + flare * 0.85;
     } else {
       r.rotation.z = Math.sin(this.gait) * 0.07;
     }
