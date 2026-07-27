@@ -388,6 +388,7 @@ export class WorldSystem {
       const z = -7 - i * 7.5;
       const scale = 1 + t * 0.55;
       const geos = [];
+      const facetGeos = [];
       const span = LEVEL.bounds.maxX - LEVEL.bounds.minX + 60;
       const clusterCount = 12 + Math.round(t * 4);
 
@@ -408,6 +409,17 @@ export class WorldSystem {
           if (!up) g.rotateZ(Math.PI);
           g.translate(x, up ? -3 : 24, 0);
           geos.push(g);
+          if (i === 0) {
+            const facet = this._caveFacetGeometry(
+              w,
+              h,
+              (cluster + n) % 2 === 0 ? -1 : 1,
+              ((cluster * 3 + n * 5) % 7) / 6
+            );
+            if (!up) facet.rotateZ(Math.PI);
+            facet.translate(x, up ? -3 : 24, 0);
+            facetGeos.push(facet);
+          }
         }
       }
 
@@ -420,6 +432,24 @@ export class WorldSystem {
       this.root.add(mesh);
       this._disposables.push(merged);
       this.parallax.push(mesh);
+
+      if (facetGeos.length) {
+        const facetMerged = mergeGeometries(facetGeos, false);
+        for (const g of facetGeos) g.dispose();
+        const facetMat = new THREE.MeshBasicMaterial({
+          color: 0x60737a,
+          fog: true,
+          transparent: true,
+          opacity: 0.14,
+          depthWrite: false,
+        });
+        const facets = new THREE.Mesh(facetMerged, facetMat);
+        facets.position.z = z + 0.06;
+        facets.renderOrder = -99;
+        facets.name = 'parallaxNearFacets';
+        this.root.add(facets);
+        this._disposables.push(facetMerged, facetMat);
+      }
     }
   }
 
@@ -449,6 +479,19 @@ export class WorldSystem {
     for (let i = steps - 1; i >= 0; i--) {
       shape.lineTo(centres[i] + halfWidths[i], (i / steps) * height);
     }
+    shape.closePath();
+    return new THREE.ShapeGeometry(shape);
+  }
+
+  /** Broad deterministic side plane embedded in a near spire to imply volume. */
+  _caveFacetGeometry(width, height, side, variant) {
+    const shape = new THREE.Shape();
+    shape.moveTo(-side * width * 0.015, 0);
+    shape.lineTo(side * width * (0.38 + variant * 0.035), 0);
+    shape.lineTo(side * width * (0.28 + variant * 0.035), height * 0.43);
+    shape.lineTo(side * width * (0.08 + variant * 0.02), height * (0.76 + variant * 0.08));
+    shape.lineTo(0, height * (0.86 + variant * 0.05));
+    shape.lineTo(side * width * 0.015, height * 0.42);
     shape.closePath();
     return new THREE.ShapeGeometry(shape);
   }
