@@ -87,12 +87,48 @@ export class WorldSystem {
     for (const g of geos) g.dispose();
     const mat = mats.clone('rock');
     mat.map.repeat.set(1, 1);
+    // The rock texture supplies detail, not value hierarchy. Darker structural
+    // faces let light pools and Clawde read against the playfield instead of
+    // making every side of every slab the same bright green-grey.
+    mat.color.setHex(0xc8cec8);
     const mesh = new THREE.Mesh(merged, mat);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     mesh.name = 'terrain';
     this.root.add(mesh);
     this._disposables.push(merged);
+
+    // A shallow textured crown preserves the exact collision top while giving
+    // every standable plane a distinct reflectance. It is geometry rather than
+    // a screen-space decal, so lanterns and the cool key light model it normally.
+    const crownGeos = [];
+    for (const s of this.solids) {
+      if (isChamber(s.x)) continue;
+      const crown = new THREE.PlaneGeometry(s.w, 2.42);
+      crown.rotateX(-Math.PI / 2);
+      crown.translate(s.x, s.top + 0.016, -0.4);
+      if (crown.index) {
+        const indexed = crown;
+        const unindexed = indexed.toNonIndexed();
+        indexed.dispose();
+        this._worldUv(unindexed, 0.45);
+        crownGeos.push(unindexed);
+      } else {
+        this._worldUv(crown, 0.45);
+        crownGeos.push(crown);
+      }
+    }
+    const crownMerged = mergeGeometries(crownGeos, false);
+    for (const geo of crownGeos) geo.dispose();
+    const crownMat = mats.clone('rock');
+    crownMat.map.repeat.set(1, 1);
+    crownMat.color.setHex(0xe4e8e1);
+    crownMat.roughness = 0.78;
+    const crownMesh = new THREE.Mesh(crownMerged, crownMat);
+    crownMesh.name = 'terrainCrowns';
+    crownMesh.receiveShadow = true;
+    this.root.add(crownMesh);
+    this._disposables.push(crownMerged);
 
     // A narrow value step at every collision top makes "standable" readable
     // independently of hue and texture. Keep this as separate presentation
