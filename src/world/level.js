@@ -74,7 +74,7 @@ const MAIN = {
   goal: { x: 78.0, y: 3.4 },
   enemies: [
     { type: 'husk', x: 26.0, y: 3.0, patrol: [22.0, 32.5] },
-    { type: 'husk', x: 39.5, y: 3.0, patrol: [37.4, 47.6] },
+    { type: 'leaper', x: 39.5, y: 3.0, patrol: [37.4, 47.6] },
     { type: 'husk', x: 68.0, y: 3.0, patrol: [64.0, 76.0] },
   ],
 };

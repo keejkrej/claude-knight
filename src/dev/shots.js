@@ -115,6 +115,14 @@ export const SHOTS = {
     settle: 6,
     doc: 'Nail connecting with a husk. Impact spark, hitstop pose, knockback, damage read. Every hit must have visible weight.',
   },
+  leaper: {
+    player: [38.4, 3],
+    cam: [40.0, 4.0, 8.5],
+    look: [40.0, 3.8],
+    apply: (e) => e.ctx.peek('enemies')?.debugStage?.('leaper'),
+    settle: 12,
+    doc: 'Leaper anticipation. Its long-legged crouch and raised spines must advertise an imminent committed jump before it becomes dangerous.',
+  },
   hazard: {
     player: [50, 3],
     cam: [51, 4.2, 10],

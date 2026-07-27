@@ -1,42 +1,42 @@
 {
   "idle": {
-    "hash": "4eeaf49a",
+    "hash": "7b703872",
     "pathHash": "b331ffd1"
   },
   "traverse": {
-    "hash": "dd5be959",
+    "hash": "d6147139",
     "pathHash": "ace34832"
   },
   "jump-full": {
-    "hash": "b4cbe8cf",
+    "hash": "a028ffba",
     "pathHash": "aff60b56"
   },
   "jump-tap": {
-    "hash": "b4cbe8cf",
+    "hash": "a028ffba",
     "pathHash": "d5a50bde"
   },
   "run-stop": {
-    "hash": "2ab37e30",
+    "hash": "dd554a78",
     "pathHash": "8dbe9c25"
   },
   "dash": {
-    "hash": "39e2ea14",
+    "hash": "e33fe050",
     "pathHash": "75e691ae"
   },
   "wall-jump": {
-    "hash": "b73ae0c4",
+    "hash": "23fea1fc",
     "pathHash": "23ad4904"
   },
   "attack": {
-    "hash": "fcfb3418",
+    "hash": "dd94d7d9",
     "pathHash": "d568d52d"
   },
   "kill": {
-    "hash": "59382e81",
+    "hash": "c1ccb3af",
     "pathHash": "82ea8abf"
   },
   "gauntlet": {
-    "hash": "03f14552",
+    "hash": "455f4f64",
     "pathHash": "40c15448"
   }
 }

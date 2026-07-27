@@ -25,9 +25,15 @@ const HUSK = {
   staggerSteps: 22,
   knockback: 6.5,
   deathSteps: 45,
+  leapRange: 7.5,
+  leapChargeSteps: 48,
+  leapCooldownSteps: 110,
+  leapVx: 7.2,
+  leapVy: 10.8,
 };
 
-function buildHusk(materials) {
+function buildHusk(materials, type = 'husk') {
+  const leaper = type === 'leaper';
   const g = new THREE.Group();
   const darkMat = materials.solid('huskDark', { color: PALETTE.huskDark, roughness: 0.85 });
   const carapaceMat = materials.solid('huskCarapace', { color: 0x74776e, roughness: 0.9 });
@@ -37,7 +43,7 @@ function buildHusk(materials) {
   // Low, hunched thorax: broad shoulders and a rear-heavy outline make this a
   // creature with a facing direction, rather than an upright collision capsule.
   const bodyGeo = new THREE.IcosahedronGeometry(0.38, 1);
-  bodyGeo.scale(1.18, 0.84, 0.72);
+  bodyGeo.scale(leaper ? 0.94 : 1.18, leaper ? 1.04 : 0.84, 0.72);
   const body = new THREE.Mesh(bodyGeo, darkMat);
   body.position.set(-0.08, -0.015, 0);
   body.rotation.z = -0.16;
@@ -88,8 +94,9 @@ function buildHusk(materials) {
   const legs = [];
   for (let pair = 0; pair < 2; pair++) {
     for (const side of [-1, 1]) {
-      const legGeo = new THREE.CapsuleGeometry(0.032, 0.28, 3, 6);
-      legGeo.translate(0, -0.15, 0);
+      const legLength = leaper ? 0.4 : 0.28;
+      const legGeo = new THREE.CapsuleGeometry(0.032, legLength, 3, 6);
+      legGeo.translate(0, -(legLength / 2 + 0.01), 0);
       const leg = new THREE.Mesh(legGeo, darkMat);
       leg.position.set(-0.15 + pair * 0.3, -0.2, side * 0.15);
       leg.rotation.z = (pair === 0 ? -0.42 : 0.36);
@@ -114,7 +121,7 @@ class Husk {
     this.ctx = ctx;
     this.physics = physics;
     this.body = physics.createBody({ x: def.x, y: def.y, w: HUSK.width, h: HUSK.height });
-    this.rig = buildHusk(materials);
+    this.rig = buildHusk(materials, def.type);
     ctx.scene.add(this.rig.root);
     this.swingId = 0;
     this.reset();
@@ -132,6 +139,8 @@ class Husk {
     this.deathTimer = 0;
     this.stagger = 0;
     this.alert = 0;
+    this.leapCharge = 0;
+    this.leapCooldown = 0;
     this.facing = -1;
     this.state = 'patrol';
     this.gait = 0;
@@ -195,6 +204,35 @@ class Husk {
     if (this.stagger > 0) {
       this.stagger--;
       this.state = 'stagger';
+    } else if (this.def.type === 'leaper') {
+      const dx = player.body.x - b.x;
+      const dist = Math.abs(dx);
+      const dy = Math.abs(player.body.y - b.y);
+      if (this.leapCooldown > 0) this.leapCooldown--;
+
+      if (!b.grounded) {
+        this.state = 'leap';
+      } else if (this.leapCharge > 0) {
+        this.leapCharge--;
+        this.state = 'crouch';
+        this.facing = Math.sign(dx) || this.facing;
+        b.vx *= 0.62;
+        if (this.leapCharge === 0) {
+          b.vx = this.facing * HUSK.leapVx;
+          b.vy = HUSK.leapVy;
+          this.leapCooldown = HUSK.leapCooldownSteps;
+          this.state = 'leap';
+        }
+      } else if (dist < HUSK.leapRange && dy < 3 && this.leapCooldown === 0 && !player.dead) {
+        this.leapCharge = HUSK.leapChargeSteps;
+        this.state = 'crouch';
+        this.facing = Math.sign(dx) || this.facing;
+        b.vx = 0;
+      } else {
+        this.state = 'watch';
+        this.facing = Math.sign(dx) || this.facing;
+        b.vx = 0;
+      }
     } else {
       const dx = player.body.x - b.x;
       const dist = Math.abs(dx);
@@ -244,7 +282,8 @@ class Husk {
     // Contact damage, routed through the arbiter so it dedups and emits like
     // every other hit.
     this.swingId++;
-    if (this.state !== 'alert') {
+    const canContact = this.def.type === 'leaper' ? this.state === 'leap' : this.state !== 'alert';
+    if (canContact) {
       ctx.peek('combat')?.strike({
         owner: this.id,
         team: 'enemy',
@@ -278,6 +317,7 @@ class Husk {
     this.rig.mask.rotation.z = -0.28;
     this.rig.mask.position.y = 0.22;
     this.rig.spines.scale.setScalar(1);
+    if (this.def.type === 'leaper') this.rig.spines.scale.y = 1.25;
     if (this.state === 'stagger') {
       // Hold a readable recoil silhouette even while hitstop freezes simulation.
       r.rotation.z = -Math.sign(b.vx || this.facing) * 0.24;
@@ -291,6 +331,19 @@ class Husk {
       this.rig.mask.rotation.z = -0.28 + flare * 0.5;
       this.rig.mask.position.y = 0.22 + flare * 0.2;
       this.rig.spines.scale.y = 1 + flare * 0.85;
+    } else if (this.state === 'crouch') {
+      const k = this.leapCharge / HUSK.leapChargeSteps;
+      r.position.y -= 0.18;
+      r.rotation.z = this.facing * 0.28;
+      r.scale.x = this.facing * (1.18 - k * 0.08);
+      r.scale.y = 0.76;
+      this.rig.spines.scale.y = 1.5;
+      this.rig.mask.position.y = 0.08;
+    } else if (this.state === 'leap') {
+      r.rotation.z = -this.facing * 0.3;
+      r.scale.x = this.facing * 0.86;
+      r.scale.y = 1.18;
+      this.rig.mask.position.y = 0.3;
     } else {
       r.rotation.z = Math.sin(this.gait) * 0.07;
     }
@@ -298,6 +351,14 @@ class Husk {
     this.rig.body.position.y = 0.06 + bob;
     for (let i = 0; i < this.rig.legs.length; i++) {
       this.rig.legs[i].rotation.z = Math.sin(this.gait + i * Math.PI) * 0.5;
+    }
+    if (this.state === 'crouch') {
+      const folds = [-1.12, 1.12, -0.82, 0.82];
+      for (let i = 0; i < this.rig.legs.length; i++) this.rig.legs[i].rotation.z = folds[i];
+    } else if (this.state === 'leap') {
+      for (let i = 0; i < this.rig.legs.length; i++) {
+        this.rig.legs[i].rotation.z = (i % 2 === 0 ? -1 : 1) * 1.28;
+      }
     }
   }
 
@@ -361,6 +422,20 @@ export class EnemySystem {
       e.body.y = this.player.body.y;
       e.aggro = true;
       e.facing = -1;
+    } else if (name === 'leaper') {
+      for (const other of this.entities) other.reset();
+      const e = this.entities.find((other) => other.def.type === 'leaper');
+      if (!e) return;
+      for (const other of this.entities) {
+        if (other === e) continue;
+        other.dead = true;
+        other.rig.root.visible = false;
+      }
+      e.body.x = this.player.body.x + 3.2;
+      e.body.y = this.player.body.y;
+      e.facing = -1;
+      e.leapCharge = Math.round(HUSK.leapChargeSteps * 0.72);
+      e.state = 'crouch';
     } else if (name === 'none') {
       for (const e of this.entities) e.reset();
     }
