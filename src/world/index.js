@@ -536,16 +536,37 @@ export class WorldSystem {
 
   _buildLanterns(ctx) {
     const render = ctx.get('render');
+    const materials = ctx.get('materials');
+    const fixtureMat = materials.solid('lanternFixture', {
+      color: 0x3b433f,
+      roughness: 0.82,
+      metalness: 0.45,
+    });
+    const cageRingGeo = new THREE.TorusGeometry(0.18, 0.022, 5, 12);
+    const cageBarGeo = new THREE.CapsuleGeometry(0.018, 0.24, 2, 5);
+    const capGeo = new THREE.ConeGeometry(0.17, 0.13, 8);
+    const hookGeo = new THREE.TorusGeometry(0.375, 0.022, 5, 14, Math.PI);
+    const fixtureGeos = [];
     this.lanterns = [];
     for (const l of LEVEL.lanterns) {
       if (isChamber(l.x)) continue;
       const restsOverBench = Math.abs(l.x - LEVEL.bench.x) < 0.25;
+      const displayX = l.x + (restsOverBench ? 0.72 : 0);
+      const groundY = this.solids
+        .filter((solid) => solid.left <= displayX && solid.right >= displayX && solid.top < l.y)
+        .reduce((highest, solid) => Math.max(highest, solid.top), LEVEL.bounds.minY);
+      const ceiling = this.solids
+        .filter((solid) => solid.left <= displayX && solid.right >= displayX && solid.bottom > l.y)
+        .reduce(
+          (nearest, solid) => (!nearest || solid.bottom < nearest.bottom ? solid : nearest),
+          null
+        );
       const light = new THREE.PointLight(PALETTE.lantern, l.intensity, l.radius, 1.8);
-      light.position.set(l.x, l.y, 1.2);
+      light.position.set(displayX, l.y, 1.2);
       render.addLight(light);
       const bulb = new THREE.Mesh(
         new THREE.SphereGeometry(restsOverBench ? 0.095 : 0.16, 12, 10),
-        ctx.get('materials').solid('lanternBulb', {
+        materials.solid('lanternBulb', {
           color: PALETTE.lantern,
           emissive: PALETTE.lantern,
           emissiveIntensity: restsOverBench ? 1.6 : 4,
@@ -554,8 +575,49 @@ export class WorldSystem {
       );
       bulb.position.copy(light.position);
       this.root.add(bulb);
+      const addFixturePart = (source, x, y, z = 0) => {
+        const geo = source.clone();
+        geo.translate(displayX + x, l.y + y, 1.2 + z);
+        fixtureGeos.push(geo);
+      };
+      for (const y of [-0.13, 0.13]) {
+        addFixturePart(cageRingGeo, 0, y);
+      }
+      for (const x of [-0.145, 0.145]) {
+        addFixturePart(cageBarGeo, x, 0, 0.01);
+      }
+      addFixturePart(capGeo, 0, 0.25);
+      if (ceiling) {
+        const chainLength = ceiling.bottom - l.y - 0.31;
+        const chainGeo = new THREE.CapsuleGeometry(0.018, chainLength, 2, 5);
+        chainGeo.translate(displayX, l.y + 0.31 + chainLength / 2, 1.2);
+        fixtureGeos.push(chainGeo);
+      } else {
+        const chainGeo = new THREE.CapsuleGeometry(0.018, 0.46, 2, 5);
+        chainGeo.translate(displayX, l.y + 0.57, 1.2);
+        fixtureGeos.push(chainGeo);
+        addFixturePart(hookGeo, -0.375, 0.78);
+        const groundRelative = groundY - l.y;
+        const poleLength = 0.78 - groundRelative;
+        const poleGeo = new THREE.CapsuleGeometry(0.024, poleLength, 2, 5);
+        poleGeo.translate(displayX - 0.75, l.y + (0.78 + groundRelative) / 2, 1.2);
+        fixtureGeos.push(poleGeo);
+      }
       this._disposables.push(bulb.geometry);
       this.lanterns.push({ light, bulb, base: l.intensity, originalBase: l.intensity, restsOverBench });
+    }
+    const fixtureMerged = mergeGeometries(fixtureGeos, false);
+    for (const geo of fixtureGeos) geo.dispose();
+    cageRingGeo.dispose();
+    cageBarGeo.dispose();
+    capGeo.dispose();
+    hookGeo.dispose();
+    if (fixtureMerged) {
+      const fixtureMesh = new THREE.Mesh(fixtureMerged, fixtureMat);
+      fixtureMesh.name = 'lanternFixtures';
+      fixtureMesh.castShadow = true;
+      this.root.add(fixtureMesh);
+      this._disposables.push(fixtureMerged);
     }
   }
 
