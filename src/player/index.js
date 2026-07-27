@@ -92,7 +92,9 @@ export class PlayerSystem {
     this._prevY = y;
     this.state = 'idle';
     this.dashTimer = 0;
-    this.attackTimer = 0;
+    // Teleports are a development staging boundary: make the staged pose ready
+    // to accept an immediate scripted attack instead of inheriting spawn cooldown.
+    this.attackTimer = -TUNING.attackCooldownSteps;
     this.inputLock = 0;
   }
 

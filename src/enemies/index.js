@@ -261,9 +261,15 @@ class Husk {
       r.scale.x *= this.facing;
       return;
     }
-    r.rotation.z = this.state === 'stagger' ? Math.sin(t * 40) * 0.16 : Math.sin(this.gait) * 0.07;
     r.scale.setScalar(1);
     r.scale.x = this.facing;
+    if (this.state === 'stagger') {
+      // Hold a readable recoil silhouette even while hitstop freezes simulation.
+      r.rotation.z = -Math.sign(b.vx || this.facing) * 0.24;
+      r.scale.y = 0.84;
+    } else {
+      r.rotation.z = Math.sin(this.gait) * 0.07;
+    }
     const bob = Math.abs(Math.sin(this.gait)) * 0.06;
     this.rig.body.position.y = 0.06 + bob;
     for (let i = 0; i < this.rig.legs.length; i++) {
@@ -320,9 +326,13 @@ export class EnemySystem {
   debugStage(name) {
     this._stage = name;
     if (name === 'duel') {
+      for (const other of this.entities) other.reset();
       const e = this.entities[0];
       if (!e) return;
-      e.reset();
+      for (let i = 1; i < this.entities.length; i++) {
+        this.entities[i].dead = true;
+        this.entities[i].rig.root.visible = false;
+      }
       e.body.x = this.player.body.x + 1.5;
       e.body.y = this.player.body.y;
       e.aggro = true;

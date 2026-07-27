@@ -100,6 +100,46 @@ export class FxSystem {
     this._geo = geo;
     this._mat = mat;
 
+    // A directional contact burst on top of the particle spray. Particles alone
+    // read as drifting dots in a still frame; uneven tapered shards preserve the
+    // strike direction without resembling a targeting reticle. Everything is
+    // preallocated here and reused, like the particle pool.
+    const impactMat = new THREE.MeshBasicMaterial({
+      color: PALETTE.nail,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+      side: THREE.DoubleSide,
+    });
+    const shardShape = new THREE.Shape();
+    shardShape.moveTo(-0.04, -0.025);
+    shardShape.lineTo(0.3, 0);
+    shardShape.lineTo(-0.04, 0.025);
+    shardShape.closePath();
+    const shardGeo = new THREE.ShapeGeometry(shardShape);
+    const impact = new THREE.Group();
+    const shardAngles = [-0.58, -0.18, 0.24, 0.66];
+    const shardScales = [[0.72, 0.7], [1.15, 1], [0.88, 0.8], [0.56, 0.65]];
+    for (let i = 0; i < shardAngles.length; i++) {
+      const shard = new THREE.Mesh(shardGeo, impactMat);
+      shard.rotation.z = shardAngles[i];
+      shard.scale.set(shardScales[i][0], shardScales[i][1], 1);
+      shard.position.set(0.02, (i - 1.5) * 0.025, 0);
+      impact.add(shard);
+    }
+    impact.position.z = 0.5;
+    impact.renderOrder = 60;
+    impact.visible = false;
+    impact.name = 'impact';
+    ctx.scene.add(impact);
+    this.impact = impact;
+    this._impactMat = impactMat;
+    this._shardGeo = shardGeo;
+    this._impactLife = 0;
+    this._impactMax = 14;
+
     ctx.events.on('player:land', (e) => e.speed > 4 && this.burst('dust', e.x, e.y, { dirY: 1, scale: Math.min(2, e.speed / 8) }));
     ctx.events.on('player:jump', (e) => this.burst('jump', e.x, e.y - 0.43, { dirY: 1 }));
     ctx.events.on('player:dash', (e) => this.burst('dash', e.x, e.y, { dirX: -e.facing }));
@@ -107,6 +147,7 @@ export class FxSystem {
     ctx.events.on('combat:hit', (e) => {
       this.burst('spark', e.x, e.y, { dirX: e.dirX });
       if (e.attacker !== 'player') return;
+      this._impact(e.x, e.y, e.dirX);
       this.burst('blood', e.x, e.y, { dirX: e.dirX, scale: 0.7 });
     });
     ctx.events.on('enemy:death', (e) => {
@@ -141,6 +182,14 @@ export class FxSystem {
     }
   }
 
+  _impact(x, y, dirX) {
+    this._impactLife = this._impactMax;
+    this.impact.position.x = x + dirX * 0.12;
+    this.impact.position.y = y;
+    this.impact.rotation.z = dirX < 0 ? Math.PI : 0;
+    this.impact.visible = true;
+  }
+
   fixedUpdate(h, ctx) {
     let alive = 0;
     for (let i = 0; i < this.cap; i++) {
@@ -155,6 +204,7 @@ export class FxSystem {
       alive++;
     }
     this.alive = alive;
+    if (this._impactLife > 0) this._impactLife--;
   }
 
   update(dt, ctx) {
@@ -178,6 +228,17 @@ export class FxSystem {
     }
     this._geo.setDrawRange(0, n);
     this.aPos.needsUpdate = this.aCol.needsUpdate = this.aSize.needsUpdate = this.aAlpha.needsUpdate = true;
+
+    if (this._impactLife > 0) {
+      const k = this._impactLife / this._impactMax;
+      const grow = 1 + (1 - k) * 0.4;
+      this.impact.visible = true;
+      this.impact.scale.set(grow, grow, 1);
+      this._impactMat.opacity = Math.min(0.75, k * 1.2);
+    } else {
+      this.impact.visible = false;
+      this._impactMat.opacity = 0;
+    }
   }
 
   snapshot() {
@@ -189,11 +250,16 @@ export class FxSystem {
     this.cursor = 0;
     this.alive = 0;
     this.rng = this.ctx.rng.fork();
+    this._impactLife = 0;
+    this.impact.visible = false;
   }
 
   dispose() {
     this._geo?.dispose();
     this._mat?.dispose();
     this.points?.removeFromParent();
+    this._shardGeo?.dispose();
+    this._impactMat?.dispose();
+    this.impact?.removeFromParent();
   }
 }
