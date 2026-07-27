@@ -106,23 +106,29 @@ export class WorldSystem {
     for (let i = 0; i < layers; i++) {
       const t = i / Math.max(1, layers - 1);
       const z = -8 - Math.pow(i + 1, 1.9) * 4.5;
-      const scale = 1 + t * 2.6;
+      const scale = 1 + t * 1.2;
       const geos = [];
       const span = LEVEL.bounds.maxX - LEVEL.bounds.minX + 60;
-      const count = Math.round(16 + t * 10);
+      const clusterCount = 5 + Math.round(t * 2);
 
-      for (let n = 0; n < count; n++) {
-        const x = LEVEL.bounds.minX - 30 + (n + rng.range(-0.35, 0.35)) * (span / count);
-        // Alternate columns rising from below and stalactites hanging down, so
-        // the plane has a top and bottom silhouette rather than one flat skyline.
-        const up = rng.float() > 0.38;
-        const w = rng.range(1.6, 4.4) * scale;
-        const h = rng.range(6, 20) * scale;
-        const g = new THREE.CylinderGeometry(w * rng.range(0.15, 0.4), w * 0.5, h, 5, 1);
-        g.rotateY(rng.range(0, Math.PI));
-        if (!up) g.rotateZ(Math.PI);
-        g.translate(x, up ? -3 + h / 2 : 24 - h / 2, 0);
-        geos.push(g);
+      for (let cluster = 0; cluster < clusterCount; cluster++) {
+        const centre = LEVEL.bounds.minX - 30 + ((cluster + rng.range(0.18, 0.82)) / clusterCount) * span;
+        const members = 3 + Math.floor(rng.float() * 4);
+        const clusterWidth = rng.range(6, 11) * scale;
+        for (let n = 0; n < members; n++) {
+          const x = centre + rng.range(-0.5, 0.5) * clusterWidth;
+        // Alternate columns rising from below and stalactites hanging down. Each
+        // outline wanders and tapers through several shoulders; a primitive
+        // cylinder leaves a flat cap and two ruler-straight sides, which reads
+        // as a row of boxes as soon as fog flattens its shaded faces.
+          const up = rng.float() > 0.42;
+          const w = rng.range(1.6, 3.8) * scale;
+          const h = rng.range(5, 14) * scale;
+          const g = this._caveSpireGeometry(w, h, rng);
+          if (!up) g.rotateZ(Math.PI);
+          g.translate(x, up ? -3 : 24, 0);
+          geos.push(g);
+        }
       }
 
       const merged = mergeGeometries(geos, false);
@@ -135,6 +141,36 @@ export class WorldSystem {
       this._disposables.push(merged);
       this.parallax.push(mesh);
     }
+  }
+
+  /** Flat irregular silhouette for one distant cave column. */
+  _caveSpireGeometry(width, height, rng) {
+    const steps = 6 + Math.floor(rng.float() * 4);
+    const centres = new Float32Array(steps + 1);
+    const halfWidths = new Float32Array(steps + 1);
+    centres[0] = rng.range(-0.08, 0.08) * width;
+    halfWidths[0] = width * rng.range(0.42, 0.56);
+
+    for (let i = 1; i < steps; i++) {
+      const t = i / steps;
+      centres[i] = centres[i - 1] + rng.range(-0.13, 0.13) * width;
+      const taper = 1 - t * rng.range(0.45, 0.72);
+      const shoulder = rng.range(0.72, 1.12);
+      halfWidths[i] = Math.max(width * 0.12, width * 0.5 * taper * shoulder);
+    }
+    centres[steps] = centres[steps - 1] + rng.range(-0.16, 0.16) * width;
+    halfWidths[steps] = rng.float() > 0.55 ? 0 : width * rng.range(0.04, 0.12);
+
+    const shape = new THREE.Shape();
+    shape.moveTo(centres[0] - halfWidths[0], 0);
+    for (let i = 1; i <= steps; i++) {
+      shape.lineTo(centres[i] - halfWidths[i], (i / steps) * height);
+    }
+    for (let i = steps - 1; i >= 0; i--) {
+      shape.lineTo(centres[i] + halfWidths[i], (i / steps) * height);
+    }
+    shape.closePath();
+    return new THREE.ShapeGeometry(shape);
   }
 
   _buildForeground(ctx, mats) {
