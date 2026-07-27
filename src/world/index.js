@@ -871,7 +871,12 @@ export class WorldSystem {
     // or pulling it forward into the gameplay-value range.
     shrineStone.emissive.setHex(0x1b3032);
     shrineStone.emissiveIntensity = 0.38;
+    const shrineJointStone = shrineStone.clone();
+    shrineJointStone.color.setHex(0x96a39b);
+    shrineJointStone.emissive.setHex(0x22383a);
+    shrineJointStone.emissiveIntensity = 0.43;
     const shrineGeos = [];
+    const shrineJointGeos = [];
     // Only the left half of the old head survives. Separate tapered voussoirs
     // expose radial joints, so the remnant reads as assembled masonry rather
     // than one bent branch silhouette.
@@ -919,7 +924,7 @@ export class WorldSystem {
         shrineSpring - (i === archAngles.length - 1 ? 0.11 : 0),
         -1.72 + [0.02, -0.04, 0.03, -0.02, 0.01][i]
       );
-      shrineGeos.push(voussoir);
+      (i === 1 || i === 3 ? shrineJointGeos : shrineGeos).push(voussoir);
     }
     for (const side of [-1, 1]) {
       const uprightHeight = side < 0 ? 0.96 : 0.5;
@@ -944,20 +949,33 @@ export class WorldSystem {
     scar.rotateZ(-0.34);
     scar.translate(shrineX + 0.77, shrineFloor + 0.13, -1.47);
     shrineGeos.push(scar);
-    const shrineMergeGeos = shrineGeos.map((geo) => {
-      if (!geo.index) return geo;
-      const unindexed = geo.toNonIndexed();
-      geo.dispose();
-      return unindexed;
-    });
-    const shrineMerged = mergeGeometries(shrineMergeGeos, false);
-    for (const geo of shrineMergeGeos) geo.dispose();
+    const mergeShrineBatch = (geos) => {
+      const mergeGeos = geos.map((geo) => {
+        if (!geo.index) return geo;
+        const unindexed = geo.toNonIndexed();
+        geo.dispose();
+        return unindexed;
+      });
+      const merged = mergeGeometries(mergeGeos, false);
+      for (const geo of mergeGeos) geo.dispose();
+      return merged;
+    };
+    const shrineMerged = mergeShrineBatch(shrineGeos);
+    const shrineJointMerged = mergeShrineBatch(shrineJointGeos);
     const shrineMesh = new THREE.Mesh(shrineMerged, shrineStone);
     shrineMesh.castShadow = true;
     shrineMesh.receiveShadow = true;
-    shrine.add(shrineMesh);
+    const shrineJointMesh = new THREE.Mesh(shrineJointMerged, shrineJointStone);
+    shrineJointMesh.castShadow = true;
+    shrineJointMesh.receiveShadow = true;
+    shrine.add(shrineMesh, shrineJointMesh);
     this.root.add(shrine);
-    this._disposables.push(shrineMerged, shrineStone);
+    this._disposables.push(
+      shrineMerged,
+      shrineJointMerged,
+      shrineStone,
+      shrineJointStone
+    );
 
     const pickupCore = new THREE.Mesh(
       new THREE.OctahedronGeometry(0.29, 0),
