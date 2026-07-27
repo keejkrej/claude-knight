@@ -84,11 +84,10 @@ export function autopilot(engine, {
 
     const targetX = phase === 'return' ? lockLeft - 2 : goalX;
     const dir = Math.sign(targetX - b.x) || (phase === 'return' ? -1 : 1);
-    // Standing at the goal, not merely passing through its x. Testing x alone
-    // called it a win when the bot fell into a void and drifted past the goal's
-    // column on the way down — a level with a 13 m unjumpable gap in it reported
-    // "goal reached", faster than the intact level did.
-    const reachedGoal = phase === 'goal' && Math.abs(b.x - goalX) < 1.2 && Math.abs(b.y - goalY) < 2.5 && b.grounded;
+    // The world owns completion. Coordinate-only success once called a fall
+    // past the goal column a win; requiring the latched state also proves that
+    // the player-facing completion event actually fired.
+    const reachedGoal = phase === 'goal' && world?.completed === true;
     if (reachedGoal) {
       return {
         ok: true,

@@ -21,6 +21,7 @@ export class WorldSystem {
     this.hazards = [];
     this.dashUnlocked = false;
     this.shortcutOpen = false;
+    this.completed = false;
     this._disposables = [];
     this._stage = 'none';
   }
@@ -621,6 +622,17 @@ export class WorldSystem {
     if (this.dashUnlocked && !this.shortcutOpen && body.x >= progression.shortcutTrigger.x) {
       this._setShortcutOpen(true);
     }
+    const goal = LEVEL.goal;
+    if (
+      !this.completed &&
+      this.shortcutOpen &&
+      body.grounded &&
+      Math.abs(body.x - goal.x) < 1.2 &&
+      Math.abs(body.y - goal.y) < 2.5
+    ) {
+      this.completed = true;
+      ctx.events.emit('level:complete', { x: body.x, y: body.y });
+    }
   }
 
   _within(body, target) {
@@ -715,12 +727,14 @@ export class WorldSystem {
       stage: this._stage,
       dashUnlocked: this.dashUnlocked,
       shortcutOpen: this.shortcutOpen,
+      ...(this.completed ? { completed: true } : {}),
     };
   }
 
   reset() {
     this._stage = 'none';
     this.dashUnlocked = false;
+    this.completed = false;
     this._setShortcutOpen(false);
     this._syncProgressionPresentation();
   }

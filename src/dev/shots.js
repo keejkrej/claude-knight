@@ -150,6 +150,14 @@ export const SHOTS = {
     settle: 40,
     doc: 'HUD at 2 of 5 masks. Diegetic, restrained, readable, never covering the play space.',
   },
+  completion: {
+    player: [78, 3.4],
+    cam: [74.8, 5.2, 18],
+    look: [74.8, 4.4],
+    apply: (e) => e.ctx.peek('world')?.debugStage?.('shortcut'),
+    settle: 20,
+    doc: 'Level completion. The destination must be unmistakable, feel earned, and preserve Clawde plus the final platform behind its presentation.',
+  },
 };
 
 export function installDevApi(engine, { capture = false, lockstep = false } = {}) {

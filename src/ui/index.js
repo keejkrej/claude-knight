@@ -20,6 +20,8 @@ export class UiSystem {
     this.ctx = ctx;
     this.hp = TUNING.maxHp;
     this._state = 'clean';
+    this.completed = false;
+    this.unsubscribers = [];
 
     const host = document.getElementById('hud');
     if (!host) throw new Error('ui: #hud element missing from index.html');
@@ -49,6 +51,30 @@ export class UiSystem {
                        background:radial-gradient(circle at 40% 35%, #3b5665, #152630 72%); }
       .ck-flash { position:absolute; inset:0; background:${hex(PALETTE.damage)}; opacity:0;
                   transition:opacity .09s ease-out; mix-blend-mode:screen; }
+      .ck-complete { position:absolute; inset:0; display:none; align-items:center; justify-content:center;
+                     background:radial-gradient(ellipse at center, rgba(5,12,18,.18) 0%,
+                                rgba(5,12,18,.08) 35%, rgba(5,12,18,.46) 100%);
+                     color:${hex(PALETTE.soul)}; text-align:center; text-transform:uppercase; }
+      .ck-complete.shown { display:flex; }
+      .ck-complete-panel { position:relative; min-width:min(510px, 70vw); padding:24px 46px 22px;
+                           background:linear-gradient(90deg, transparent,
+                                      rgba(5,12,18,.78) 18%, rgba(8,20,28,.88) 50%,
+                                      rgba(5,12,18,.78) 82%, transparent);
+                           filter:drop-shadow(0 5px 12px rgba(0,0,0,.68)); }
+      .ck-complete-panel::before, .ck-complete-panel::after {
+                           content:""; position:absolute; left:9%; right:9%; height:1px;
+                           background:linear-gradient(90deg, transparent,
+                                      rgba(190,230,255,.72) 23%, rgba(210,238,248,.94) 50%,
+                                      rgba(190,230,255,.72) 77%, transparent); }
+      .ck-complete-panel::before { top:10px; }
+      .ck-complete-panel::after { bottom:9px; }
+      .ck-complete-title { font:500 clamp(22px, 3.2vw, 38px)/1 ui-serif, Georgia, serif;
+                           letter-spacing:.22em; text-indent:.22em;
+                           text-shadow:0 0 18px rgba(190,230,255,.5), 0 3px 5px rgba(0,0,0,.9); }
+      .ck-complete-subline { margin-top:11px;
+                             font:500 10px/1.4 ui-monospace, "SF Mono", Menlo, monospace;
+                             letter-spacing:.28em; text-indent:.28em;
+                             color:rgba(190,230,255,.72); }
     `;
     // CSS transitions advance on the wall clock, which lockstep does not control.
     // The shutter lands on an exact simulation step but at an arbitrary point on
@@ -78,13 +104,32 @@ export class UiSystem {
     this.flashEl.className = 'ck-flash';
     host.appendChild(this.flashEl);
 
-    ctx.events.on('player:damaged', (e) => {
+    this.completeEl = document.createElement('div');
+    this.completeEl.className = 'ck-complete';
+    this.completeEl.setAttribute('role', 'status');
+    this.completeEl.setAttribute('aria-live', 'polite');
+    this.completeEl.setAttribute('aria-hidden', 'true');
+    const completePanel = document.createElement('div');
+    completePanel.className = 'ck-complete-panel';
+    const completeTitle = document.createElement('div');
+    completeTitle.className = 'ck-complete-title';
+    completeTitle.textContent = 'Cavern Crossed';
+    const completeSubline = document.createElement('div');
+    completeSubline.className = 'ck-complete-subline';
+    completeSubline.textContent = 'The old road lies open';
+    completePanel.append(completeTitle, completeSubline);
+    this.completeEl.appendChild(completePanel);
+    host.appendChild(this.completeEl);
+
+    this.unsubscribers.push(ctx.events.on('player:damaged', (e) => {
       this.setHp(e.hp);
       this.flash();
-    });
-    ctx.events.on('player:death', () => this.setHp(0));
+    }));
+    this.unsubscribers.push(ctx.events.on('player:death', () => this.setHp(0)));
+    this.unsubscribers.push(ctx.events.on('level:complete', () => this.showCompletion()));
 
     this.setHp(this.hp);
+    this.hideCompletion();
   }
 
   setHp(hp) {
@@ -97,6 +142,19 @@ export class UiSystem {
     // A single rAF is enough: the transition runs on the style change, and a
     // timer here would be wall-clock dependent and show up in captures.
     requestAnimationFrame(() => requestAnimationFrame(() => (this.flashEl.style.opacity = '0')));
+  }
+
+  showCompletion() {
+    if (this.completed) return;
+    this.completed = true;
+    this.completeEl.classList.add('shown');
+    this.completeEl.setAttribute('aria-hidden', 'false');
+  }
+
+  hideCompletion() {
+    this.completed = false;
+    this.completeEl.classList.remove('shown');
+    this.completeEl.setAttribute('aria-hidden', 'true');
   }
 
   /** Force a HUD state for a shot. */
@@ -119,9 +177,12 @@ export class UiSystem {
   reset() {
     this._state = 'clean';
     this.setHp(TUNING.maxHp);
+    this.hideCompletion();
   }
 
   dispose() {
+    for (const unsubscribe of this.unsubscribers) unsubscribe();
+    this.unsubscribers.length = 0;
     this.host && (this.host.innerHTML = '');
   }
 }
