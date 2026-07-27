@@ -282,48 +282,17 @@ export class WorldSystem {
     return new THREE.ShapeGeometry(shape);
   }
 
-  _buildForeground(ctx, mats) {
-    // A near-camera ceiling/floor rhythm frames the playfield continuously.
-    // The old version scattered fourteen cylinders at random: wide shots often
-    // saw none, while close shots sometimes got one blunt black post through
-    // their centre. Regular anchors make framing dependable; irregular outlines
-    // and two nearby depths keep it from reading as a decorative border.
+  _buildForeground(ctx, _mats) {
+    // Near-camera rock at the sides and upper corners keeps the level from
+    // reading as platforms floating in blue space. Camera-relative anchors make
+    // the frame dependable without extending a crude continuous border across
+    // the composition.
     //
-    // These silhouettes stay outside the playable y band. A foreground shape
-    // covering Clawde or a standable rim destroys more depth than it creates.
-    const rng = ctx.rng.fork();
-    const geos = [];
-    const span = LEVEL.bounds.maxX - LEVEL.bounds.minX;
-    const spacing = 7.5;
-    const count = Math.ceil(span / spacing) + 2;
-    for (let i = 0; i < count; i++) {
-      const x = LEVEL.bounds.minX - spacing * 0.5 + i * spacing + rng.range(-0.8, 0.8);
-      const topWidth = rng.range(2.2, 4.8);
-      const topHeight = rng.range(5.0, 9.0);
-      const top = this._caveSpireGeometry(topWidth, topHeight, rng);
-      top.rotateZ(Math.PI);
-      top.translate(x, LEVEL.bounds.maxY + 0.5, 4.8 + (i % 3) * 0.55);
-      geos.push(top);
+    // The opening remains generous around the playable band. Presentation may
+    // overlap empty sky and platform undersides, never Clawde or a standable rim.
+    const foregroundMat = new THREE.MeshBasicMaterial({ color: 0x111c2a, fog: false });
 
-      // Short lower teeth add a second frame edge without ever reaching the
-      // floor surface at y=2.5. Offset them from the ceiling rhythm so the
-      // negative space does not form vertical stripes.
-      const bottomWidth = rng.range(1.8, 3.8);
-      const bottomHeight = rng.range(2.0, 3.0);
-      const bottom = this._caveSpireGeometry(bottomWidth, bottomHeight, rng);
-      bottom.translate(x + spacing * 0.46 + rng.range(-0.5, 0.5), LEVEL.bounds.minY - 0.2, 5.2 + ((i + 1) % 3) * 0.5);
-      geos.push(bottom);
-    }
-    const merged = mergeGeometries(geos, false);
-    for (const g of geos) g.dispose();
-    const mesh = new THREE.Mesh(merged, mats.get('foreground'));
-    mesh.renderOrder = 100;
-    mesh.name = 'foreground';
-    this.root.add(mesh);
-    this._disposables.push(merged);
-
-    // World-spaced teeth above and below cannot guarantee that a camera lands
-    // beside one. Two narrow near-plane curtains provide that missing edge cue.
+    // Two narrow near-plane curtains provide a dependable side-depth cue.
     // They follow only the presentation camera, never participate in gameplay,
     // and are hidden for the close character studies where any foreground would
     // cover Clawde.
@@ -337,13 +306,12 @@ export class WorldSystem {
       [-0.12, 15.0],
       [0.1, LEVEL.bounds.maxY + 5],
     ];
-    edgeShape.moveTo(-0.62, LEVEL.bounds.minY - 5);
+    edgeShape.moveTo(-1.45, LEVEL.bounds.minY - 5);
     for (const [x, y] of edgeProfile) edgeShape.lineTo(x, y);
-    edgeShape.lineTo(-0.62, LEVEL.bounds.maxY + 5);
+    edgeShape.lineTo(-1.45, LEVEL.bounds.maxY + 5);
     edgeShape.closePath();
     const leftGeo = new THREE.ShapeGeometry(edgeShape);
     const rightGeo = leftGeo.clone();
-    const foregroundMat = new THREE.MeshBasicMaterial({ color: 0x111c2a, fog: false });
     const left = new THREE.Mesh(leftGeo, foregroundMat);
     const right = new THREE.Mesh(rightGeo, foregroundMat);
     left.position.z = right.position.z = 5.8;
@@ -366,7 +334,43 @@ export class WorldSystem {
     right.add(rightRim);
     this.root.add(left, right);
     this._foregroundEdges = [left, right];
-    this._disposables.push(leftGeo, rightGeo, leftRimGeo, rightRimGeo, foregroundMat, rimMat);
+
+    // Asymmetric shelves attached to the upper corners suggest a ceiling
+    // beyond the lens without turning the whole top edge into letterboxing.
+    const cornerShape = new THREE.Shape();
+    cornerShape.moveTo(-0.6, 3.2);
+    cornerShape.lineTo(4.2, 3.2);
+    cornerShape.lineTo(4.0, 2.45);
+    cornerShape.lineTo(3.35, 2.18);
+    cornerShape.lineTo(2.95, 1.48);
+    cornerShape.lineTo(2.25, 1.78);
+    cornerShape.lineTo(1.55, 0.72);
+    cornerShape.lineTo(0.95, 1.42);
+    cornerShape.lineTo(0.2, 1.08);
+    cornerShape.lineTo(-0.6, 1.72);
+    cornerShape.closePath();
+    const leftCornerGeo = new THREE.ShapeGeometry(cornerShape);
+    const rightCornerGeo = leftCornerGeo.clone();
+    const leftCorner = new THREE.Mesh(leftCornerGeo, foregroundMat);
+    const rightCorner = new THREE.Mesh(rightCornerGeo, foregroundMat);
+    leftCorner.position.z = rightCorner.position.z = 5.7;
+    leftCorner.scale.set(0.48, 0.68, 1);
+    rightCorner.scale.set(-0.48, 0.68, 1);
+    leftCorner.renderOrder = rightCorner.renderOrder = 102;
+    leftCorner.name = 'foregroundLeftCorner';
+    rightCorner.name = 'foregroundRightCorner';
+    this.root.add(leftCorner, rightCorner);
+    this._foregroundCorners = [leftCorner, rightCorner];
+    this._disposables.push(
+      leftGeo,
+      rightGeo,
+      leftRimGeo,
+      rightRimGeo,
+      leftCornerGeo,
+      rightCornerGeo,
+      foregroundMat,
+      rimMat
+    );
   }
 
   _buildProps(ctx, mats) {
@@ -616,11 +620,19 @@ export class WorldSystem {
       const camera = ctx.camera;
       const distance = camera.position.z - this._foregroundEdges[0].position.z;
       const visible = distance > 6;
-      const halfWidth = Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)) * distance * camera.aspect;
+      const halfHeight = Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)) * distance;
+      const halfWidth = halfHeight * camera.aspect;
       this._foregroundEdges[0].visible = visible;
       this._foregroundEdges[1].visible = visible;
-      this._foregroundEdges[0].position.x = camera.position.x - halfWidth * 1.005;
-      this._foregroundEdges[1].position.x = camera.position.x + halfWidth * 1.005;
+      this._foregroundEdges[0].position.x = camera.position.x - halfWidth * 0.985;
+      this._foregroundEdges[1].position.x = camera.position.x + halfWidth * 0.985;
+      if (this._foregroundCorners) {
+        const cornerY = camera.position.y + halfHeight - 3.2 * 0.68;
+        this._foregroundCorners[0].visible = visible;
+        this._foregroundCorners[1].visible = visible;
+        this._foregroundCorners[0].position.set(camera.position.x - halfWidth, cornerY, 5.7);
+        this._foregroundCorners[1].position.set(camera.position.x + halfWidth, cornerY, 5.7);
+      }
     }
     if (this.motes) {
       const p = this.motes.geometry.attributes.position;
