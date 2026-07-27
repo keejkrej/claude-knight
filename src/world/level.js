@@ -61,6 +61,7 @@ const MAIN = {
     { x: 41.5, y: 5.4, w: 3.4, h: 0.8 },
     { x: 56.5, y: 6.6, w: 3.6, h: 0.8 },
     { x: 63.0, y: 4.4, w: 2.6, h: 0.8 },
+    { x: 74.0, y: 7.2, w: 3.0, h: 0.8 },
     // A short overhang, so the silhouette shot has something to frame against.
     { x: 46.0, y: 9.0, w: 6.0, h: 1.2 },
   ],
@@ -80,7 +81,9 @@ const MAIN = {
     // visible above the route without attacking through the vertical separation.
     { type: 'husk', x: 25.5, y: 6.96, patrol: [24.4, 26.6] },
     { type: 'leaper', x: 39.5, y: 3.0, patrol: [37.4, 47.6] },
-    { type: 'husk', x: 68.0, y: 3.0, patrol: [64.0, 76.0] },
+    // Keep the portal approach readable; the last husk watches from a high
+    // sentry shelf instead of pinning a first-time player against the wall.
+    { type: 'husk', x: 74.0, y: 8.06, patrol: [73.0, 75.0] },
   ],
 };
 
