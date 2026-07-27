@@ -90,6 +90,7 @@ export const TUNING = {
   hurtKnockbackVx: 9.0,
   hurtKnockbackVy: 6.0,
   hurtLockSteps: 24,
+  deathRespawnSteps: 90, // 0.75 s: enough to read defeat, short enough to retry immediately
 };
 
 /**

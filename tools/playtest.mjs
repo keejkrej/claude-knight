@@ -31,6 +31,8 @@ try {
         y: +p.body.y.toFixed(3),
         state: p.state,
         hp: p.hp,
+        dead: p.dead,
+        deaths: p.deaths,
         step: e.time.step,
         frame: e.time.frame,
       };
@@ -70,6 +72,16 @@ try {
   await waitSteps(12);
   const afterAttack = await snap();
 
+  // A lethal hit used to leave Clawde permanently dead. Drive the public
+  // damage seam and wait beyond the authored death hold so the live gate
+  // proves that a player can actually retry.
+  await page.evaluate(() => {
+    const e = window.__ENGINE__;
+    e.registry.peek('player').damage(999, -1, e.ctx);
+  });
+  await waitSteps(120);
+  const afterRespawn = await snap();
+
   const health = await page.evaluate(() => {
     const e = window.__ENGINE__;
     let objects = 0;
@@ -95,6 +107,7 @@ try {
     afterRun,
     afterJump,
     afterAttack,
+    afterRespawn,
     metresMoved: +(afterRun.x - start.x).toFixed(2),
     heightGained: +(afterJump.y - afterRun.y).toFixed(2),
     stepsAdvanced: afterAttack.step - start.step,
@@ -106,6 +119,7 @@ try {
     ['input reaches the player', out.metresMoved > 2],
     ['jump leaves the ground', out.heightGained > 0.5],
     ['simulation advances', out.stepsAdvanced > 100],
+    ['lethal damage respawns the player', !afterRespawn.dead && afterRespawn.hp === 5 && afterRespawn.deaths === 1],
     ['no NaN transforms', out.nanTransforms === 0 && !out.nanPlayer],
     ['no console errors', out.errors.length === 0],
     ['shaders pre-warmed', !!out.prewarm?.ok],

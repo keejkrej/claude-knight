@@ -76,6 +76,7 @@ export class PlayerSystem {
     this.gaitPhase = 0;
     this.landImpact = 0;
     this.landRecovery = 0;
+    this.deathRespawnTimer = 0;
     this.deaths = 0;
     this.hitsTaken = 0;
 
@@ -116,6 +117,16 @@ export class PlayerSystem {
     if (this.landRecovery > 0) this.landRecovery--;
 
     if (this.dead) {
+      this.deathRespawnTimer--;
+      if (this.deathRespawnTimer <= 0) {
+        const deaths = this.deaths;
+        const hitsTaken = this.hitsTaken;
+        this.reset(ctx);
+        this.deaths = deaths;
+        this.hitsTaken = hitsTaken;
+        ctx.events.emit('player:respawn', { x: this.body.x, y: this.body.y });
+        return;
+      }
       this._gravity(h);
       this.physics.move(b, b.vx * h, b.vy * h);
       return;
@@ -355,6 +366,7 @@ export class PlayerSystem {
     if (this.hp <= 0) {
       this.hp = 0;
       this.dead = true;
+      this.deathRespawnTimer = T.deathRespawnSteps;
       this.deaths++;
       ctx.events.emit('player:death', { x: this.body.x, y: this.body.y });
     }
@@ -445,6 +457,7 @@ export class PlayerSystem {
       dashCd: this.dashCooldown,
       attack: this.attackTimer,
       iframes: this.iframes,
+      ...(this.deathRespawnTimer > 0 ? { respawn: this.deathRespawnTimer } : {}),
       landRecovery: this.landRecovery,
     };
   }
