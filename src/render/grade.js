@@ -14,7 +14,7 @@ export const GradeShader = {
     tDiffuse: { value: null },
     uTime: { value: 0 },
     uVignette: { value: 0.62 },
-    uGrain: { value: 0.028 },
+    uGrain: { value: 0.012 },
     uAberration: { value: 0.0016 },
     uShadowTint: { value: new THREE.Vector3(...rgb(PALETTE.fill)) },
     uHighlightTint: { value: new THREE.Vector3(...rgb(PALETTE.key)) },
