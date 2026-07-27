@@ -36,14 +36,25 @@ function buildHusk(materials, type = 'husk') {
   const leaper = type === 'leaper';
   const g = new THREE.Group();
   const darkMat = materials.solid('huskDark', { color: PALETTE.huskDark, roughness: 0.85 });
-  const carapaceMat = materials.solid('huskCarapace', { color: 0x8b8f84, roughness: 0.9 });
+  const carapaceMat = materials.solid(leaper ? 'leaperCarapace' : 'huskCarapace', {
+    color: leaper ? 0x63736b : 0x8b8f84,
+    roughness: 0.9,
+  });
   const maskMat = materials.solid('huskMask', { color: 0xe8e2d2, roughness: 0.68 });
+  const leaperEyeMat = leaper
+    ? materials.solid('leaperEye', {
+        color: 0xd99045,
+        emissive: 0xd99045,
+        emissiveIntensity: 1.1,
+        roughness: 0.35,
+      })
+    : darkMat;
   const geos = [];
 
   // Low, hunched thorax: broad shoulders and a rear-heavy outline make this a
   // creature with a facing direction, rather than an upright collision capsule.
   const bodyGeo = new THREE.IcosahedronGeometry(0.38, 1);
-  bodyGeo.scale(leaper ? 0.72 : 0.86, leaper ? 0.9 : 0.72, 0.68);
+  bodyGeo.scale(leaper ? 1.08 : 0.86, leaper ? 0.68 : 0.72, 0.68);
   const body = new THREE.Mesh(bodyGeo, carapaceMat);
   body.position.set(-0.015, -0.01, 0);
   body.rotation.z = -0.16;
@@ -74,7 +85,7 @@ function buildHusk(materials, type = 'husk') {
   // The pale faceted mask and forward beak are the high-contrast directional
   // read. Their asymmetry survives when the whole enemy is only a few pixels.
   const maskGeo = new THREE.DodecahedronGeometry(0.22, 0);
-  maskGeo.scale(1.2, 1.0, 0.58);
+  maskGeo.scale(leaper ? 1.0 : 1.2, leaper ? 0.82 : 1.0, 0.58);
   const mask = new THREE.Mesh(maskGeo, maskMat);
   mask.position.set(0.22, 0.22, 0.035);
   mask.rotation.z = -0.28;
@@ -88,11 +99,23 @@ function buildHusk(materials, type = 'husk') {
 
   const eyes = new THREE.Group();
   for (const s of [-1, 1]) {
-    const eGeo = new THREE.SphereGeometry(0.038, 8, 6);
-    const e = new THREE.Mesh(eGeo, darkMat);
-    e.position.set(0.34, 0.28, s * 0.085);
+    const eGeo = new THREE.SphereGeometry(leaper ? 0.045 : 0.038, 8, 6);
+    const e = new THREE.Mesh(eGeo, leaperEyeMat);
+    e.position.set(leaper ? 0.37 : 0.34, leaper ? 0.245 : 0.28, s * 0.085);
     eyes.add(e);
     geos.push(eGeo);
+  }
+
+  let jaw = null;
+  if (leaper) {
+    const jawGeo = new THREE.ConeGeometry(0.085, 0.3, 5);
+    jawGeo.rotateZ(-Math.PI / 2);
+    jaw = new THREE.Mesh(jawGeo, darkMat);
+    jaw.position.set(0.48, 0.03, 0.03);
+    jaw.rotation.z = -0.12;
+    jaw.castShadow = true;
+    g.add(jaw);
+    geos.push(jawGeo);
   }
 
   const spines = new THREE.Group();
@@ -109,17 +132,48 @@ function buildHusk(materials, type = 'husk') {
   const legs = [];
   for (let pair = 0; pair < 2; pair++) {
     for (const side of [-1, 1]) {
-      const legLength = leaper ? 0.4 : 0.28;
-      const legGeo = new THREE.CapsuleGeometry(0.045, legLength, 3, 6);
-      legGeo.translate(0, -(legLength / 2 + 0.01), 0);
-      const leg = new THREE.Mesh(legGeo, darkMat);
-      leg.position.set(-0.15 + pair * 0.3, -0.2, side * 0.15);
-      leg.rotation.z = (pair === 0 ? -0.42 : 0.36);
-      leg.rotation.x = side * 0.28;
-      leg.castShadow = true;
-      g.add(leg);
-      legs.push(leg);
-      geos.push(legGeo);
+      // The camera sees the leaper side-on. A duplicated far-side pair merged
+      // into a black knot, so the near pair alone carries the readable outline.
+      if (leaper && side < 0) continue;
+      if (leaper) {
+        const leg = new THREE.Group();
+        leg.position.set(-0.17 + pair * 0.34, -0.18, side * 0.15);
+        leg.rotation.z = pair === 0 ? -0.42 : 0.36;
+        leg.rotation.x = side * 0.28;
+        // One bold folded rear pair stores the jump; the short front pair props
+        // up the head. Fewer masses survive at gameplay scale better than four
+        // equally thin crossed sticks.
+        const upperGeo = new THREE.CapsuleGeometry(pair === 0 ? 0.09 : 0.065, pair === 0 ? 0.42 : 0.24, 3, 6);
+        upperGeo.translate(0, pair === 0 ? -0.23 : -0.14, 0);
+        const upper = new THREE.Mesh(upperGeo, darkMat);
+        upper.rotation.z = pair === 0 ? -0.48 : 0.4;
+        upper.castShadow = true;
+        leg.add(upper);
+        geos.push(upperGeo);
+        if (pair === 0) {
+          const shinGeo = new THREE.CapsuleGeometry(0.082, 0.48, 3, 6);
+          shinGeo.translate(0, -0.25, 0);
+          const shin = new THREE.Mesh(shinGeo, darkMat);
+          shin.position.set(-0.19, -0.38, 0);
+          shin.rotation.z = 0.82;
+          shin.castShadow = true;
+          leg.add(shin);
+          geos.push(shinGeo);
+        }
+        g.add(leg);
+        legs.push(leg);
+      } else {
+        const legGeo = new THREE.CapsuleGeometry(0.045, 0.28, 3, 6);
+        legGeo.translate(0, -(0.28 / 2 + 0.01), 0);
+        const leg = new THREE.Mesh(legGeo, darkMat);
+        leg.position.set(-0.15 + pair * 0.3, -0.2, side * 0.15);
+        leg.rotation.z = pair === 0 ? -0.42 : 0.36;
+        leg.rotation.x = side * 0.28;
+        leg.castShadow = true;
+        g.add(leg);
+        legs.push(leg);
+        geos.push(legGeo);
+      }
     }
   }
 
