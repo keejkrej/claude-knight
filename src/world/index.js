@@ -217,16 +217,19 @@ export class WorldSystem {
 
     for (let i = 0; i < layers; i++) {
       const t = i / Math.max(1, layers - 1);
-      const z = -8 - Math.pow(i + 1, 1.9) * 4.5;
-      const scale = 1 + t * 1.2;
+      // Keep every authored plane inside the renderer's 68 m fog interval.
+      // The previous exponential spacing put the back half beyond full fog,
+      // where those layers were mathematically indistinguishable from clear.
+      const z = -7 - i * 7.5;
+      const scale = 1 + t * 0.55;
       const geos = [];
       const span = LEVEL.bounds.maxX - LEVEL.bounds.minX + 60;
-      const clusterCount = 5 + Math.round(t * 2);
+      const clusterCount = 12 + Math.round(t * 4);
 
       for (let cluster = 0; cluster < clusterCount; cluster++) {
         const centre = LEVEL.bounds.minX - 30 + ((cluster + rng.range(0.18, 0.82)) / clusterCount) * span;
-        const members = 3 + Math.floor(rng.float() * 4);
-        const clusterWidth = rng.range(6, 11) * scale;
+        const members = 2 + Math.floor(rng.float() * 3);
+        const clusterWidth = rng.range(4, 8) * scale;
         for (let n = 0; n < members; n++) {
           const x = centre + rng.range(-0.5, 0.5) * clusterWidth;
         // Alternate columns rising from below and stalactites hanging down. Each

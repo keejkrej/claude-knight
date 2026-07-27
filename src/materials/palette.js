@@ -43,11 +43,11 @@ export const PALETTE = {
 
   /** UNLIT. Background planes, in order of increasing distance. Each is cooler,
    *  lower contrast and closer to the fog colour than the one in front of it. */
-  bg: [0x354752, 0x3c4e59, 0x43555f, 0x495b65, 0x50616c, 0x566672],
+  bg: [0x1d3542, 0x243b47, 0x2a404a, 0x2f444c, 0x32474e, 0x35464f],
 
   /** Atmosphere. Fog colour must equal the furthest background plane, or that
    *  plane's silhouette pops out of the haze it is supposed to dissolve into. */
-  fog: 0x566672,
+  fog: 0x35464f,
   ambientSky: 0x8097a3,
   ambientGround: 0x272d2b,
 
