@@ -36,16 +36,16 @@ function buildHusk(materials, type = 'husk') {
   const leaper = type === 'leaper';
   const g = new THREE.Group();
   const darkMat = materials.solid('huskDark', { color: PALETTE.huskDark, roughness: 0.85 });
-  const carapaceMat = materials.solid('huskCarapace', { color: 0x74776e, roughness: 0.9 });
+  const carapaceMat = materials.solid('huskCarapace', { color: 0x8b8f84, roughness: 0.9 });
   const maskMat = materials.solid('huskMask', { color: 0xe8e2d2, roughness: 0.68 });
   const geos = [];
 
   // Low, hunched thorax: broad shoulders and a rear-heavy outline make this a
   // creature with a facing direction, rather than an upright collision capsule.
   const bodyGeo = new THREE.IcosahedronGeometry(0.38, 1);
-  bodyGeo.scale(leaper ? 0.94 : 1.18, leaper ? 1.04 : 0.84, 0.72);
-  const body = new THREE.Mesh(bodyGeo, darkMat);
-  body.position.set(-0.08, -0.015, 0);
+  bodyGeo.scale(leaper ? 0.72 : 0.86, leaper ? 0.9 : 0.72, 0.68);
+  const body = new THREE.Mesh(bodyGeo, carapaceMat);
+  body.position.set(-0.015, -0.01, 0);
   body.rotation.z = -0.16;
   body.castShadow = true;
 
@@ -55,6 +55,21 @@ function buildHusk(materials, type = 'husk') {
   carapace.position.set(-0.17, 0.16, -0.015);
   carapace.rotation.z = -0.2;
   carapace.castShadow = true;
+
+  // Overlapping rear plates break the single-ball silhouette into an insect
+  // abdomen. Keep them inside the hurtbox's visual tolerance: anatomy may make
+  // facing clearer, but must not imply a whole extra body length to hit.
+  const abdomen = new THREE.Group();
+  for (let i = 0; i < 2; i++) {
+    const segmentGeo = new THREE.DodecahedronGeometry(0.225 - i * 0.04, 0);
+    segmentGeo.scale(1.16, 0.78, 0.72);
+    const segment = new THREE.Mesh(segmentGeo, carapaceMat);
+    segment.position.set(-0.29 - i * 0.18, 0.075 - i * 0.065, -0.015);
+    segment.rotation.z = -0.16 + i * 0.1;
+    segment.castShadow = true;
+    abdomen.add(segment);
+    geos.push(segmentGeo);
+  }
 
   // The pale faceted mask and forward beak are the high-contrast directional
   // read. Their asymmetry survives when the whole enemy is only a few pixels.
@@ -95,7 +110,7 @@ function buildHusk(materials, type = 'husk') {
   for (let pair = 0; pair < 2; pair++) {
     for (const side of [-1, 1]) {
       const legLength = leaper ? 0.4 : 0.28;
-      const legGeo = new THREE.CapsuleGeometry(0.032, legLength, 3, 6);
+      const legGeo = new THREE.CapsuleGeometry(0.045, legLength, 3, 6);
       legGeo.translate(0, -(legLength / 2 + 0.01), 0);
       const leg = new THREE.Mesh(legGeo, darkMat);
       leg.position.set(-0.15 + pair * 0.3, -0.2, side * 0.15);
@@ -109,7 +124,7 @@ function buildHusk(materials, type = 'husk') {
   }
 
   geos.push(bodyGeo, carapaceGeo, maskGeo, beakGeo);
-  g.add(body, carapace, mask, beak, eyes, spines);
+  g.add(body, abdomen, carapace, mask, beak, eyes, spines);
   return { root: g, body, mask, spines, legs, _geos: geos };
 }
 
