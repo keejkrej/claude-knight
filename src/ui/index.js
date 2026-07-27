@@ -54,30 +54,29 @@ export class UiSystem {
                        background:radial-gradient(circle at 40% 35%, #3b5665, #152630 72%); }
       .ck-flash { position:absolute; inset:0; background:${hex(PALETTE.damage)}; opacity:0;
                   transition:opacity .09s ease-out; mix-blend-mode:screen; }
-      .ck-complete { position:absolute; inset:0; display:none; align-items:center; justify-content:center;
-                     background:radial-gradient(ellipse at center, rgba(5,12,18,.18) 0%,
-                                rgba(5,12,18,.08) 35%, rgba(5,12,18,.46) 100%);
+      .ck-complete { position:absolute; inset:0; display:none;
+                     background:radial-gradient(ellipse at 72% 50%, transparent 0%,
+                                rgba(5,12,18,.04) 36%, rgba(5,12,18,.32) 100%);
                      color:${hex(PALETTE.soul)}; text-align:center; text-transform:uppercase; }
-      .ck-complete.shown { display:flex; }
-      .ck-complete-panel { position:relative; min-width:min(510px, 70vw); padding:24px 46px 22px;
-                           background:linear-gradient(90deg, transparent,
-                                      rgba(5,12,18,.78) 18%, rgba(8,20,28,.88) 50%,
-                                      rgba(5,12,18,.78) 82%, transparent);
-                           filter:drop-shadow(0 5px 12px rgba(0,0,0,.68)); }
+      .ck-complete.shown { display:block; }
+      .ck-complete-panel { position:absolute; left:7vw; top:43%; transform:translateY(-50%);
+                           min-width:min(440px, 46vw); padding:22px 30px 20px;
+                           filter:drop-shadow(0 5px 12px rgba(0,0,0,.82)); }
       .ck-complete-panel::before, .ck-complete-panel::after {
-                           content:""; position:absolute; left:9%; right:9%; height:1px;
+                           content:""; position:absolute; left:13%; right:13%; height:1px;
                            background:linear-gradient(90deg, transparent,
                                       rgba(190,230,255,.72) 23%, rgba(210,238,248,.94) 50%,
                                       rgba(190,230,255,.72) 77%, transparent); }
-      .ck-complete-panel::before { top:10px; }
-      .ck-complete-panel::after { bottom:9px; }
-      .ck-complete-title { font:500 clamp(22px, 3.2vw, 38px)/1 ui-serif, Georgia, serif;
+      .ck-complete-panel::before { top:8px; }
+      .ck-complete-panel::after { bottom:7px; }
+      .ck-complete-title { font:500 clamp(22px, 2.7vw, 34px)/1 ui-serif, Georgia, serif;
                            letter-spacing:.22em; text-indent:.22em;
-                           text-shadow:0 0 18px rgba(190,230,255,.5), 0 3px 5px rgba(0,0,0,.9); }
+                           text-shadow:0 0 18px rgba(190,230,255,.48),
+                                       0 3px 5px rgba(0,0,0,.98), 0 0 9px rgba(0,0,0,.96); }
       .ck-complete-subline { margin-top:11px;
-                             font:500 10px/1.4 ui-monospace, "SF Mono", Menlo, monospace;
-                             letter-spacing:.28em; text-indent:.28em;
-                             color:rgba(190,230,255,.72); }
+                             font:500 12px/1.4 ui-monospace, "SF Mono", Menlo, monospace;
+                             letter-spacing:.22em; text-indent:.22em;
+                             color:rgba(200,235,250,.84); }
       .ck-checkpoint { position:absolute; left:50%; top:18%; display:none; transform:translateX(-50%);
                        padding:7px 18px 6px; color:${hex(PALETTE.lantern)};
                        background:linear-gradient(90deg, transparent, rgba(18,12,9,.78), transparent);
