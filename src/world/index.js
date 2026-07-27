@@ -377,17 +377,50 @@ export class WorldSystem {
     // Bench: the one warm, safe silhouette in the level.
     const b = LEVEL.bench;
     const bench = new THREE.Group();
-    const seat = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.16, 0.7), mats.solid('bench', { color: 0x6a5340, roughness: 0.7 }));
-    seat.position.set(0, 0.62, 0);
-    const backRest = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.0, 0.14), mats.solid('bench', { color: 0x6a5340 }));
-    backRest.position.set(0, 1.12, -0.28);
-    for (const m of [seat, backRest]) {
-      m.castShadow = true;
-      m.receiveShadow = true;
-      bench.add(m);
+    const benchWood = mats.solid('bench', { color: 0x76523a, roughness: 0.82 });
+    const benchFrame = mats.solid('benchFrame', { color: 0x352d29, roughness: 0.9 });
+    const benchGeos = [];
+    const addBenchPart = (geometry, material, position, rotationZ = 0) => {
+      const part = new THREE.Mesh(geometry, material);
+      part.position.set(...position);
+      part.rotation.z = rotationZ;
+      part.castShadow = true;
+      part.receiveShadow = true;
+      bench.add(part);
+      benchGeos.push(geometry);
+      return part;
+    };
+    for (let i = 0; i < 3; i++) {
+      addBenchPart(
+        new THREE.BoxGeometry(2.05, 0.11, 0.18),
+        benchWood,
+        [0, 0.58, -0.25 + i * 0.25]
+      );
+    }
+    for (let i = 0; i < 3; i++) {
+      addBenchPart(
+        new THREE.BoxGeometry(1.82 - i * 0.1, 0.16, 0.11),
+        benchWood,
+        [0, 0.91 + i * 0.25, -0.31]
+      );
+    }
+    for (const side of [-1, 1]) {
+      addBenchPart(
+        new THREE.CapsuleGeometry(0.085, 0.86, 4, 8),
+        benchFrame,
+        [side * 0.98, 1.04, -0.3],
+        -side * 0.08
+      );
+      addBenchPart(
+        new THREE.CapsuleGeometry(0.075, 0.52, 4, 8),
+        benchFrame,
+        [side * 0.72, 0.31, side * 0.02],
+        side * 0.22
+      );
     }
     bench.position.set(b.x, b.y, 0);
     this.root.add(bench);
+    this._disposables.push(...benchGeos, benchWood, benchFrame);
 
     // Goal marker: a soul-coloured gate glow.
     const g = LEVEL.goal;
