@@ -75,6 +75,13 @@ export class UiSystem {
                              font:500 10px/1.4 ui-monospace, "SF Mono", Menlo, monospace;
                              letter-spacing:.28em; text-indent:.28em;
                              color:rgba(190,230,255,.72); }
+      .ck-checkpoint { position:absolute; left:50%; top:18%; display:none; transform:translateX(-50%);
+                       padding:7px 18px 6px; color:${hex(PALETTE.lantern)};
+                       background:linear-gradient(90deg, transparent, rgba(18,12,9,.78), transparent);
+                       font:500 11px/1.2 ui-monospace, "SF Mono", Menlo, monospace;
+                       letter-spacing:.24em; text-indent:.24em; text-transform:uppercase;
+                       text-shadow:0 0 12px rgba(255,176,102,.58); }
+      .ck-checkpoint.shown { display:block; }
     `;
     // CSS transitions advance on the wall clock, which lockstep does not control.
     // The shutter lands on an exact simulation step but at an arbitrary point on
@@ -121,12 +128,20 @@ export class UiSystem {
     this.completeEl.appendChild(completePanel);
     host.appendChild(this.completeEl);
 
+    this.checkpointEl = document.createElement('div');
+    this.checkpointEl.className = 'ck-checkpoint';
+    this.checkpointEl.textContent = 'Rest Restored';
+    this.checkpointEl.setAttribute('role', 'status');
+    host.appendChild(this.checkpointEl);
+
     this.unsubscribers.push(ctx.events.on('player:damaged', (e) => {
       this.setHp(e.hp);
       this.flash();
     }));
     this.unsubscribers.push(ctx.events.on('player:death', () => this.setHp(0)));
     this.unsubscribers.push(ctx.events.on('level:complete', () => this.showCompletion()));
+    this.unsubscribers.push(ctx.events.on('checkpoint:activate', () => this.checkpointEl.classList.add('shown')));
+    this.unsubscribers.push(ctx.events.on('checkpoint:clear', () => this.checkpointEl.classList.remove('shown')));
 
     this.setHp(this.hp);
     this.hideCompletion();
@@ -178,6 +193,7 @@ export class UiSystem {
     this._state = 'clean';
     this.setHp(TUNING.maxHp);
     this.hideCompletion();
+    this.checkpointEl.classList.remove('shown');
   }
 
   dispose() {

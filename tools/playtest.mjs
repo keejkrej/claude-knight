@@ -88,6 +88,17 @@ try {
   await waitSteps(120);
   const afterVoidRespawn = await snap();
 
+  await page.evaluate(() => {
+    window.__ENGINE__.registry.peek('player').teleport(57, 3.2);
+  });
+  await waitSteps(12);
+  await page.evaluate(() => {
+    const e = window.__ENGINE__;
+    e.registry.peek('player').damage(999, -1, e.ctx);
+  });
+  await waitSteps(120);
+  const afterCheckpointRespawn = await snap();
+
   const health = await page.evaluate(() => {
     const e = window.__ENGINE__;
     let objects = 0;
@@ -115,6 +126,7 @@ try {
     afterAttack,
     afterRespawn,
     afterVoidRespawn,
+    afterCheckpointRespawn,
     metresMoved: +(afterRun.x - start.x).toFixed(2),
     heightGained: +(afterJump.y - afterRun.y).toFixed(2),
     stepsAdvanced: afterAttack.step - start.step,
@@ -128,6 +140,7 @@ try {
     ['simulation advances', out.stepsAdvanced > 100],
     ['lethal damage respawns the player', !afterRespawn.dead && afterRespawn.hp === 5 && afterRespawn.deaths === 1],
     ['falling out of the world respawns the player', !afterVoidRespawn.dead && afterVoidRespawn.hp === 5 && afterVoidRespawn.y > 0 && afterVoidRespawn.deaths === 2],
+    ['bench becomes the respawn checkpoint', !afterCheckpointRespawn.dead && afterCheckpointRespawn.hp === 5 && Math.abs(afterCheckpointRespawn.x - 57) < 2 && afterCheckpointRespawn.deaths === 3],
     ['no NaN transforms', out.nanTransforms === 0 && !out.nanPlayer],
     ['no console errors', out.errors.length === 0],
     ['shaders pre-warmed', !!out.prewarm?.ok],

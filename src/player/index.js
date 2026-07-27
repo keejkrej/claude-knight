@@ -32,6 +32,10 @@ export class PlayerSystem {
     ctx.get('combat').register('player', this);
 
     this.reset(ctx);
+    this._offCheckpoint = ctx.events.on('checkpoint:activate', ({ x, y }) => {
+      this.respawnPoint = [x, y];
+      this.checkpointActive = true;
+    });
   }
 
   /** Called by the combat arbiter when an enemy strike connects. */
@@ -41,6 +45,8 @@ export class PlayerSystem {
 
   reset(ctx, spawn = null) {
     const [sx, sy] = spawn ?? SPAWNS.start;
+    this.respawnPoint = [sx, sy];
+    this.checkpointActive = false;
     const b = this.body;
     b.x = sx;
     b.y = sy;
@@ -121,7 +127,10 @@ export class PlayerSystem {
       if (this.deathRespawnTimer <= 0) {
         const deaths = this.deaths;
         const hitsTaken = this.hitsTaken;
-        this.reset(ctx);
+        const respawnPoint = this.respawnPoint;
+        const checkpointActive = this.checkpointActive;
+        this.reset(ctx, respawnPoint);
+        this.checkpointActive = checkpointActive;
         this.deaths = deaths;
         this.hitsTaken = hitsTaken;
         ctx.events.emit('player:respawn', { x: this.body.x, y: this.body.y });
@@ -458,11 +467,13 @@ export class PlayerSystem {
       attack: this.attackTimer,
       iframes: this.iframes,
       ...(this.deathRespawnTimer > 0 ? { respawn: this.deathRespawnTimer } : {}),
+      ...(this.checkpointActive ? { checkpoint: this.respawnPoint } : {}),
       landRecovery: this.landRecovery,
     };
   }
 
   dispose() {
+    this._offCheckpoint?.();
     for (const g of this.rig?._geos ?? []) g.dispose();
     this.rig?.root.removeFromParent();
   }

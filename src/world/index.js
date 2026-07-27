@@ -22,6 +22,8 @@ export class WorldSystem {
     this.dashUnlocked = false;
     this.shortcutOpen = false;
     this.completed = false;
+    this.checkpointActive = false;
+    this.checkpointNoticeSteps = 0;
     this._disposables = [];
     this._stage = 'none';
   }
@@ -419,9 +421,12 @@ export class WorldSystem {
         side * 0.22
       );
     }
-    bench.position.set(b.x, b.y, 0);
+    // Keep the prop behind the player plane. Its front seat slat otherwise
+    // bisects Clawde's shell exactly when the checkpoint activates.
+    bench.position.set(b.x, b.y, -0.8);
     this.root.add(bench);
     this._disposables.push(...benchGeos, benchWood, benchFrame);
+    this._benchWood = benchWood;
 
     // Goal marker: a soul-coloured gate glow.
     const g = LEVEL.goal;
@@ -531,22 +536,23 @@ export class WorldSystem {
     this.lanterns = [];
     for (const l of LEVEL.lanterns) {
       if (isChamber(l.x)) continue;
+      const restsOverBench = Math.abs(l.x - LEVEL.bench.x) < 0.25;
       const light = new THREE.PointLight(PALETTE.lantern, l.intensity, l.radius, 1.8);
       light.position.set(l.x, l.y, 1.2);
       render.addLight(light);
       const bulb = new THREE.Mesh(
-        new THREE.SphereGeometry(0.16, 12, 10),
+        new THREE.SphereGeometry(restsOverBench ? 0.095 : 0.16, 12, 10),
         ctx.get('materials').solid('lanternBulb', {
           color: PALETTE.lantern,
           emissive: PALETTE.lantern,
-          emissiveIntensity: 4,
+          emissiveIntensity: restsOverBench ? 1.6 : 4,
           roughness: 0.3,
         })
       );
       bulb.position.copy(light.position);
       this.root.add(bulb);
       this._disposables.push(bulb.geometry);
-      this.lanterns.push({ light, bulb, base: l.intensity });
+      this.lanterns.push({ light, bulb, base: l.intensity, originalBase: l.intensity, restsOverBench });
     }
   }
 
@@ -615,11 +621,27 @@ export class WorldSystem {
     const body = player.body;
     const progression = LEVEL.progression;
 
+    if (this.checkpointNoticeSteps > 0 && --this.checkpointNoticeSteps === 0) {
+      ctx.events.emit('checkpoint:clear');
+    }
+
     // Falling below the authored world is lethal. Without a kill plane an
     // enemy could knock a living Clawde past every solid, leaving the camera
     // clamped above while his body fell forever off-screen.
     if (!player.dead && body.y < LEVEL.bounds.minY - 2) {
       player.damage(Math.max(1, player.hp), 0, ctx);
+    }
+
+    const bench = LEVEL.bench;
+    if (
+      !this.checkpointActive &&
+      body.grounded &&
+      Math.abs(body.x - bench.x) < 1.25 &&
+      Math.abs(body.y - (bench.y + body.h / 2)) < 1
+    ) {
+      this._setCheckpointActive(true);
+      this.checkpointNoticeSteps = 180;
+      ctx.events.emit('checkpoint:activate', { x: body.x, y: body.y });
     }
 
     if (!this.dashUnlocked && this._within(body, progression.dashPickup)) {
@@ -661,6 +683,15 @@ export class WorldSystem {
     if (open && bridgeIndex < 0) this.solids.push(this._bridgeSolid);
     if (!open && bridgeIndex >= 0) this.solids.splice(bridgeIndex, 1);
     this._syncProgressionPresentation();
+  }
+
+  _setCheckpointActive(active) {
+    this.checkpointActive = active;
+    if (!this._benchWood) return;
+    this._benchWood.emissive.setHex(active ? 0x4a2715 : 0x000000);
+    this._benchWood.emissiveIntensity = active ? 0.42 : 0;
+    const benchLantern = this.lanterns?.find((lantern) => lantern.restsOverBench);
+    if (benchLantern) benchLantern.base = active ? 3.1 : benchLantern.originalBase;
   }
 
   _syncProgressionPresentation() {
@@ -735,6 +766,7 @@ export class WorldSystem {
       dashUnlocked: this.dashUnlocked,
       shortcutOpen: this.shortcutOpen,
       ...(this.completed ? { completed: true } : {}),
+      ...(this.checkpointActive ? { checkpointActive: true } : {}),
     };
   }
 
@@ -742,6 +774,8 @@ export class WorldSystem {
     this._stage = 'none';
     this.dashUnlocked = false;
     this.completed = false;
+    this._setCheckpointActive(false);
+    this.checkpointNoticeSteps = 0;
     this._setShortcutOpen(false);
     this._syncProgressionPresentation();
   }
