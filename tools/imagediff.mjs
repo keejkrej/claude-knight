@@ -20,7 +20,7 @@
  * identical, and any epsilon you allow is an epsilon of drift you will not see.
  */
 import { PNG } from 'pngjs';
-import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { parseArgs, report } from './lib/harness.mjs';
 
@@ -32,16 +32,23 @@ const TOL = Number(args.tol ?? 0);
 const MAX_PCT = Number(args.maxPct ?? 0.05);
 const MAX_DELTA = Number(args.maxDelta ?? Math.max(2, TOL));
 
-const names = readdirSync(A).filter((f) => f.endsWith('.png') && !f.endsWith('.diff.png')).sort();
+const pngNames = (dir) => readdirSync(dir).filter((f) => f.endsWith('.png') && !f.endsWith('.diff.png'));
+const namesA = new Set(pngNames(A));
+const namesB = new Set(pngNames(B));
+const names = [...new Set([...namesA, ...namesB])].sort();
 const rows = [];
 let worst = null;
 
 for (const n of names) {
-  const pb = join(B, n);
-  if (!existsSync(pb)) {
+  if (!namesA.has(n)) {
+    rows.push({ shot: n, status: 'MISSING_IN_A' });
+    continue;
+  }
+  if (!namesB.has(n)) {
     rows.push({ shot: n, status: 'MISSING_IN_B' });
     continue;
   }
+  const pb = join(B, n);
   const a = PNG.sync.read(readFileSync(join(A, n)));
   const b = PNG.sync.read(readFileSync(pb));
   if (a.width !== b.width || a.height !== b.height) {
@@ -98,6 +105,8 @@ for (const n of names) {
 
 const identical = rows.every((r) => r.changedPct === 0);
 const clean = rows.every((r) => (r.changedPct ?? 100) < MAX_PCT && (r.maxDelta ?? 255) <= MAX_DELTA);
+const structural = rows.filter((r) => r.status);
+const structuralSummary = structural.map((r) => `${r.shot} ${r.status}`).join(', ');
 
 report({
   ok: clean,
@@ -113,6 +122,8 @@ report({
     ? `${rows.length} shots bit-identical`
     : clean
       ? `${rows.length} shots within epsilon; worst ${worst?.shot} at ${worst?.changedPct}% of pixels`
+      : structural.length
+        ? `SHOT SET MISMATCH: ${structuralSummary}`
       : `PIXELS MOVED: ${worst?.shot} changed ${worst?.changedPct}% of pixels (max delta ${worst?.maxDelta})` +
         (args['write-diff'] ? '' : ' — rerun with --write-diff and look at the diff PNGs'),
 });
