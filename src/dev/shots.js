@@ -150,6 +150,14 @@ export const SHOTS = {
     settle: 40,
     doc: 'HUD at 2 of 5 masks. Diegetic, restrained, readable, never covering the play space.',
   },
+  'dash-guide': {
+    player: [12, 3],
+    cam: [15, 5.0, 14],
+    look: [15, 4.2],
+    apply: (e) => e.ctx.peek('ui')?.debugState?.('dash-guide'),
+    settle: 20,
+    doc: 'Dash acquisition tutorial. The new input must be immediately readable, visually tied to the amber shard, and leave the route unobscured.',
+  },
   completion: {
     player: [78, 3.4],
     cam: [74.8, 5.2, 18],

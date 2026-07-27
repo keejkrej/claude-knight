@@ -21,6 +21,9 @@ export class UiSystem {
     this.hp = TUNING.maxHp;
     this._state = 'clean';
     this.completed = false;
+    this.dashDemonstrated = false;
+    this.dashGuideActive = false;
+    this.dashWasUnlocked = false;
     this.unsubscribers = [];
 
     const host = document.getElementById('hud');
@@ -82,6 +85,20 @@ export class UiSystem {
                        letter-spacing:.24em; text-indent:.24em; text-transform:uppercase;
                        text-shadow:0 0 12px rgba(255,176,102,.58); }
       .ck-checkpoint.shown { display:block; }
+      .ck-dash-guide { position:absolute; left:50%; top:17%; display:none; transform:translateX(-50%);
+                       min-width:min(430px, 64vw); padding:10px 28px 9px; text-align:center;
+                       color:#f7c47f; text-transform:uppercase;
+                       background:linear-gradient(90deg, transparent, rgba(20,13,8,.86) 18%,
+                                  rgba(20,13,8,.86) 82%, transparent);
+                       border-top:1px solid rgba(255,176,102,.3);
+                       border-bottom:1px solid rgba(255,176,102,.3);
+                       font:700 18px/1.3 ui-monospace, "SF Mono", Menlo, monospace;
+                       letter-spacing:.09em; text-indent:.09em;
+                       text-shadow:0 0 13px rgba(255,176,102,.52), 0 2px 5px rgba(0,0,0,.95); }
+      .ck-dash-guide.shown { display:block; }
+      .ck-dash-guide strong { display:block; margin-bottom:3px;
+                              font:600 11px/1.2 ui-serif, Georgia, serif;
+                              letter-spacing:.25em; color:rgba(255,213,158,.78); }
       .ck-intro { position:absolute; left:29%; bottom:40%; display:none; transform:translateX(-50%);
                   min-width:min(900px, 78vw); padding:19px 42px 18px; text-align:center;
                   color:rgba(210,238,248,.94); text-transform:uppercase;
@@ -149,6 +166,13 @@ export class UiSystem {
     this.checkpointEl.setAttribute('role', 'status');
     host.appendChild(this.checkpointEl);
 
+    this.dashGuideEl = document.createElement('div');
+    this.dashGuideEl.className = 'ck-dash-guide';
+    this.dashGuideEl.setAttribute('role', 'status');
+    this.dashGuideEl.setAttribute('aria-live', 'polite');
+    this.dashGuideEl.innerHTML = '<strong>Amber dash awakened</strong>Dash&nbsp; Shift / C';
+    host.appendChild(this.dashGuideEl);
+
     this.introEl = document.createElement('div');
     this.introEl.className = 'ck-intro shown';
     const introGoal = document.createElement('div');
@@ -172,6 +196,11 @@ export class UiSystem {
     this.unsubscribers.push(ctx.events.on('level:complete', () => this.showCompletion()));
     this.unsubscribers.push(ctx.events.on('checkpoint:activate', () => this.checkpointEl.classList.add('shown')));
     this.unsubscribers.push(ctx.events.on('checkpoint:clear', () => this.checkpointEl.classList.remove('shown')));
+    this.unsubscribers.push(ctx.events.on('player:dash', () => {
+      this.dashDemonstrated = true;
+      this.dashGuideActive = false;
+      this.dashGuideEl.classList.remove('shown');
+    }));
 
     this.setHp(this.hp);
     this.hideCompletion();
@@ -208,12 +237,28 @@ export class UiSystem {
     if (name === 'damaged') this.setHp(2);
     else if (name === 'clean') this.setHp(TUNING.maxHp);
     else if (name === 'critical') this.setHp(1);
+    else if (name === 'dash-guide') {
+      this.dashGuideActive = true;
+      this.dashWasUnlocked = true;
+    }
   }
 
   update(dt, ctx) {
     const p = ctx.peek('player');
+    const world = ctx.peek('world');
     if (p && this._state === 'clean' && p.hp !== this.hp) this.setHp(p.hp);
     this.introEl.classList.toggle('shown', !!p && p.body.x < 9 && !this.completed);
+    const dashUnlocked = !!world?.dashUnlocked;
+    if (
+      !ctx.config.deterministic &&
+      dashUnlocked &&
+      !this.dashWasUnlocked &&
+      p?.body.x < 30
+    ) {
+      this.dashGuideActive = true;
+    }
+    this.dashWasUnlocked = dashUnlocked;
+    this.dashGuideEl.classList.toggle('shown', this.dashGuideActive && !this.completed);
   }
 
   snapshot() {
@@ -222,9 +267,13 @@ export class UiSystem {
 
   reset() {
     this._state = 'clean';
+    this.dashDemonstrated = false;
+    this.dashGuideActive = false;
+    this.dashWasUnlocked = false;
     this.setHp(TUNING.maxHp);
     this.hideCompletion();
     this.checkpointEl.classList.remove('shown');
+    this.dashGuideEl.classList.remove('shown');
     this.introEl.classList.add('shown');
   }
 

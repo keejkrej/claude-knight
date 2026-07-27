@@ -79,6 +79,23 @@ try {
   await waitSteps(12);
   const afterAttack = await snap();
 
+  // The shard grants the move required by the next authored gap. Its control
+  // must remain readable until the player demonstrates the move, rather than
+  // disappearing during the collection burst.
+  await page.evaluate(() => {
+    window.__ENGINE__.registry.peek('player').teleport(12, 3);
+  });
+  await waitSteps(240);
+  const dashGuideAfterAcquire = await page.evaluate(() => ({
+    text: document.querySelector('.ck-dash-guide')?.textContent ?? '',
+    shown: document.querySelector('.ck-dash-guide')?.classList.contains('shown') ?? false,
+  }));
+  await page.keyboard.press('Shift');
+  await waitSteps(24);
+  const dashGuideAfterDash = await page.evaluate(
+    () => document.querySelector('.ck-dash-guide')?.classList.contains('shown') ?? false
+  );
+
   await page.evaluate(() => {
     const e = window.__ENGINE__;
     e.registry.peek('player').damage(1, -1, e.ctx);
@@ -146,6 +163,8 @@ try {
     guideAfterRun,
     afterJump,
     afterAttack,
+    dashGuideAfterAcquire,
+    dashGuideAfterDash,
     hurtVisibility,
     afterRespawn,
     afterVoidRespawn,
@@ -163,6 +182,8 @@ try {
     ['simulation advances', out.stepsAdvanced > 100],
     ['opening explains objective and controls', openingGuide.shown && /amber shard/i.test(openingGuide.text) && /jump/i.test(openingGuide.text) && /strike/i.test(openingGuide.text)],
     ['opening guide clears after moving', !guideAfterRun],
+    ['dash acquisition teaches its control durably', dashGuideAfterAcquire.shown && /dash/i.test(dashGuideAfterAcquire.text) && /(shift|c)/i.test(dashGuideAfterAcquire.text)],
+    ['dash guide clears after a successful dash', !dashGuideAfterDash],
     ['Clawde stays visible while hurt', hurtVisibility.every(Boolean)],
     ['lethal damage respawns the player', !afterRespawn.dead && afterRespawn.hp === 5 && afterRespawn.deaths === 1],
     ['falling out of the world respawns the player', !afterVoidRespawn.dead && afterVoidRespawn.hp === 5 && afterVoidRespawn.y > 0 && afterVoidRespawn.deaths === 2],
