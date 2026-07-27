@@ -79,6 +79,19 @@ try {
   await waitSteps(12);
   const afterAttack = await snap();
 
+  await page.evaluate(() => {
+    const e = window.__ENGINE__;
+    e.registry.peek('player').damage(1, -1, e.ctx);
+  });
+  const hurtVisibility = [];
+  for (let i = 0; i < 24; i++) {
+    await waitSteps(1);
+    hurtVisibility.push(
+      await page.evaluate(() => window.__ENGINE__.registry.peek('player').rig.root.visible)
+    );
+  }
+  await waitSteps(60);
+
   // A lethal hit used to leave Clawde permanently dead. Drive the public
   // damage seam and wait beyond the authored death hold so the live gate
   // proves that a player can actually retry.
@@ -133,6 +146,7 @@ try {
     guideAfterRun,
     afterJump,
     afterAttack,
+    hurtVisibility,
     afterRespawn,
     afterVoidRespawn,
     afterCheckpointRespawn,
@@ -149,6 +163,7 @@ try {
     ['simulation advances', out.stepsAdvanced > 100],
     ['opening explains objective and controls', openingGuide.shown && /amber shard/i.test(openingGuide.text) && /jump/i.test(openingGuide.text) && /strike/i.test(openingGuide.text)],
     ['opening guide clears after moving', !guideAfterRun],
+    ['Clawde stays visible while hurt', hurtVisibility.every(Boolean)],
     ['lethal damage respawns the player', !afterRespawn.dead && afterRespawn.hp === 5 && afterRespawn.deaths === 1],
     ['falling out of the world respawns the player', !afterVoidRespawn.dead && afterVoidRespawn.hp === 5 && afterVoidRespawn.y > 0 && afterVoidRespawn.deaths === 2],
     ['bench becomes the respawn checkpoint', !afterCheckpointRespawn.dead && afterCheckpointRespawn.hp === 5 && Math.abs(afterCheckpointRespawn.x - 57) < 2 && afterCheckpointRespawn.deaths === 3],

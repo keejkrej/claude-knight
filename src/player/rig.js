@@ -271,5 +271,11 @@ export function poseClawde(rig, s) {
 
   // --- invulnerability flash -----------------------------------------------
   const flashing = s.iframes > 0 && Math.floor(s.iframes / 5) % 2 === 0;
-  root.visible = !flashing;
+  // Never remove Clawde from the frame: near a ledge, invisible knockback turns
+  // a readable mistake into a blind fall. Pulse his silhouette instead, while
+  // the damage overlay and hurt particles carry the colour flash.
+  const dashBlink = flashing && s.state === 'dash';
+  root.visible = !dashBlink;
+  root.scale.y = flashing && !dashBlink ? 0.88 : 1;
+  root.scale.z = flashing && !dashBlink ? 1.06 : 1;
 }
