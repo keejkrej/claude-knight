@@ -125,7 +125,33 @@ function buildHusk(materials, type = 'husk') {
 
   geos.push(bodyGeo, carapaceGeo, maskGeo, beakGeo);
   g.add(body, abdomen, carapace, mask, beak, eyes, spines);
-  return { root: g, body, mask, spines, legs, _geos: geos };
+
+  // A whole-silhouette flash makes a connected nail unmistakable at gameplay
+  // scale. It is a clone of the authored creature, not a generic sphere, so the
+  // confirmation reinforces the enemy shape and remains visible through
+  // hitstop. The clone shares geometry; only its one presentation material is
+  // additional.
+  const flashMat = new THREE.MeshBasicMaterial({
+    color: 0xe7f6ff,
+    transparent: true,
+    opacity: 0.44,
+    depthWrite: false,
+    fog: false,
+  });
+  const hitFlash = g.clone(true);
+  hitFlash.name = 'hitFlash';
+  hitFlash.scale.setScalar(1.055);
+  hitFlash.visible = false;
+  hitFlash.traverse((part) => {
+    if (!part.isMesh) return;
+    part.material = flashMat;
+    part.castShadow = false;
+    part.receiveShadow = false;
+    part.renderOrder = 12;
+  });
+  g.add(hitFlash);
+
+  return { root: g, body, mask, spines, legs, hitFlash, _geos: geos, _materials: [flashMat] };
 }
 
 class Husk {
@@ -163,6 +189,7 @@ class Husk {
     this._prevX = b.x;
     this._prevY = b.y;
     this.rig.root.visible = true;
+    this.rig.hitFlash.visible = false;
   }
 
   get invulnerable() {
@@ -321,6 +348,7 @@ class Husk {
     r.scale.x = this.facing;
 
     if (this.deathTimer > 0) {
+      this.rig.hitFlash.visible = false;
       const k = this.deathTimer / HUSK.deathSteps;
       r.rotation.z = (1 - k) * 1.6;
       r.scale.setScalar(Math.max(0.01, k));
@@ -332,6 +360,7 @@ class Husk {
     this.rig.mask.rotation.z = -0.28;
     this.rig.mask.position.y = 0.22;
     this.rig.spines.scale.setScalar(1);
+    this.rig.hitFlash.visible = this.stagger > HUSK.staggerSteps - 10;
     if (this.def.type === 'leaper') this.rig.spines.scale.y = 1.25;
     if (this.state === 'stagger') {
       // Hold a readable recoil silhouette even while hitstop freezes simulation.
@@ -468,6 +497,7 @@ export class EnemySystem {
   dispose() {
     for (const e of this.entities) {
       for (const g of e.rig._geos) g.dispose();
+      for (const material of e.rig._materials) material.dispose();
       e.rig.root.removeFromParent();
     }
     this.entities.length = 0;
