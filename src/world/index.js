@@ -405,27 +405,31 @@ export class WorldSystem {
     const pickup = new THREE.Group();
     pickup.name = 'dashPickup';
     const dashMat = mats.solid('dashProgression', {
-      color: PALETTE.soul,
-      emissive: PALETTE.soul,
-      emissiveIntensity: 2.1,
+      color: 0x9fc9d8,
+      emissive: 0x9fc9d8,
+      emissiveIntensity: 0.72,
       roughness: 0.3,
     });
     const pickupCore = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.34, 0),
+      new THREE.OctahedronGeometry(0.29, 0),
       dashMat
     );
-    pickupCore.scale.x = 1.25;
+    pickupCore.scale.set(0.72, 1.45, 0.72);
+    pickupCore.rotation.z = -0.12;
     const dashShape = new THREE.Shape();
-    dashShape.moveTo(-0.72, -0.045);
-    dashShape.lineTo(0.02, 0);
-    dashShape.lineTo(-0.72, 0.045);
+    dashShape.moveTo(-0.13, 0);
+    dashShape.lineTo(0, 0.1);
+    dashShape.lineTo(0.13, 0);
+    dashShape.lineTo(0, -0.1);
     dashShape.closePath();
     const dashShardGeo = new THREE.ShapeGeometry(dashShape);
     pickup.add(pickupCore);
     for (let i = 0; i < 3; i++) {
       const shard = new THREE.Mesh(dashShardGeo, dashMat);
-      shard.position.set(-0.12 - i * 0.12, (i - 1) * 0.2, -0.02);
-      shard.scale.set(1 - i * 0.16, 1, 1);
+      const side = i === 0 ? -1 : 1;
+      shard.position.set(side * (0.34 + i * 0.035), i === 2 ? 0.12 : -0.2 + i * 0.08, -0.02);
+      shard.scale.setScalar(1 - i * 0.18);
+      shard.rotation.z = side * 0.35;
       pickup.add(shard);
     }
     pickup.position.set(progression.dashPickup.x, progression.dashPickup.y + 0.35, 0.45);
