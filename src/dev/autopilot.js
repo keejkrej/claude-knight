@@ -29,8 +29,11 @@ export function autopilot(engine, {
   const player = engine.registry.peek('player');
   const physics = engine.registry.peek('physics');
   const enemies = engine.registry.peek('enemies');
+  const world = engine.registry.peek('world');
   const input = engine.input;
   if (!player || !physics) return { ok: false, error: 'player or physics subsystem missing' };
+  const lockLeft = LEVEL.progression.bridge.x - LEVEL.progression.bridge.w / 2;
+  const lockRight = LEVEL.progression.bridge.x + LEVEL.progression.bridge.w / 2;
 
   input.tape = null;
   input.enabled = false;
@@ -45,17 +48,47 @@ export function autopilot(engine, {
   let dashHold = 0;
   let sinceJump = 0;
   let sinceAttack = 0;
+  let phase = 'outbound';
+  let phaseBest = b.x;
+  const milestones = [];
   const log = [];
 
   const hold = (action, want) => input.set(action, !!want);
+  const mark = (name, step) => {
+    if (!milestones.some((m) => m.name === name)) milestones.push({ name, step });
+  };
 
   for (let i = 0; i < maxSteps; i++) {
-    const dir = Math.sign(goalX - b.x) || 1;
+    if (world?.hasAbility('dash')) mark('dash-acquired', i);
+    if (b.x > lockRight + b.w / 2 && b.grounded) {
+      if (!world?.hasAbility('dash')) {
+        return { ok: false, reached: false, reason: 'lock crossed before dash', steps: i, maxX: +bestX.toFixed(2), goalX, deaths, milestones, log };
+      }
+      mark('lock-crossed', i);
+    }
+    if (world?.shortcutOpen) mark('shortcut-opened', i);
+    if (world?.shortcutOpen && phase === 'outbound' && b.grounded && b.x > lockRight + 1) {
+      phase = 'return';
+      phaseBest = b.x;
+      bestStep = i;
+    }
+    if (phase === 'return' && b.grounded && b.x > lockLeft + b.w / 2 && b.x < lockRight - b.w / 2) {
+      mark('bridge-traversed', i);
+    }
+    if (phase === 'return' && b.x < lockLeft - 1.2 && b.grounded) {
+      mark('shortcut-returned', i);
+      phase = 'goal';
+      phaseBest = b.x;
+      bestStep = i;
+    }
+
+    const targetX = phase === 'return' ? lockLeft - 2 : goalX;
+    const dir = Math.sign(targetX - b.x) || (phase === 'return' ? -1 : 1);
     // Standing at the goal, not merely passing through its x. Testing x alone
     // called it a win when the bot fell into a void and drifted past the goal's
     // column on the way down — a level with a 13 m unjumpable gap in it reported
     // "goal reached", faster than the intact level did.
-    const reachedGoal = Math.abs(b.x - goalX) < 1.2 && Math.abs(b.y - goalY) < 2.5 && b.grounded;
+    const reachedGoal = phase === 'goal' && Math.abs(b.x - goalX) < 1.2 && Math.abs(b.y - goalY) < 2.5 && b.grounded;
     if (reachedGoal) {
       return {
         ok: true,
@@ -66,6 +99,7 @@ export function autopilot(engine, {
         goalX,
         deaths,
         hp: player.hp,
+        milestones,
         log: verbose ? log : log.slice(-12),
       };
     }
@@ -81,6 +115,7 @@ export function autopilot(engine, {
         maxX: +bestX.toFixed(2),
         goalX,
         deaths,
+        milestones,
         log: verbose ? log : log.slice(-12),
       };
     }
@@ -98,6 +133,7 @@ export function autopilot(engine, {
         maxX: +bestX.toFixed(2),
         goalX,
         deaths,
+        milestones,
         log: verbose ? log : log.slice(-12),
       };
     }
@@ -126,7 +162,7 @@ export function autopilot(engine, {
       log.push({ step: i, event: 'jump', x: +b.x.toFixed(2), why: gapNear || gapFar ? 'gap' : blocked ? 'wall' : stepUp ? 'ledge' : 'stalled' });
     }
     // Airborne over a long gap: a dash extends the reach.
-    if (!b.grounded && gapFar && player.dashCooldown === 0 && dashHold === 0 && b.vy < 2) {
+    if (world?.hasAbility('dash') && !b.grounded && gapFar && player.dashCooldown === 0 && dashHold === 0 && b.vy < 2) {
       dashHold = 3;
       log.push({ step: i, event: 'dash', x: +b.x.toFixed(2) });
     }
@@ -156,8 +192,9 @@ export function autopilot(engine, {
     sinceJump++;
     sinceAttack++;
 
-    if ((dir > 0 && b.x > bestX) || (dir < 0 && b.x < bestX)) {
-      bestX = b.x;
+    bestX = Math.max(bestX, b.x);
+    if ((dir > 0 && b.x > phaseBest) || (dir < 0 && b.x < phaseBest)) {
+      phaseBest = b.x;
       bestStep = i;
     }
 
@@ -172,6 +209,7 @@ export function autopilot(engine, {
         maxX: +bestX.toFixed(2),
         goalX,
         deaths,
+        milestones,
         log: verbose ? log : log.slice(-12),
       };
     }
@@ -185,6 +223,7 @@ export function autopilot(engine, {
     maxX: +bestX.toFixed(2),
     goalX,
     deaths,
+    milestones,
     lastPos: { x: +b.x.toFixed(2), y: +b.y.toFixed(2) },
     log: verbose ? log : log.slice(-12),
   };

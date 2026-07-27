@@ -19,6 +19,8 @@ export class WorldSystem {
   constructor() {
     this.solids = [];
     this.hazards = [];
+    this.dashUnlocked = false;
+    this.shortcutOpen = false;
     this._disposables = [];
     this._stage = 'none';
   }
@@ -33,12 +35,21 @@ export class WorldSystem {
 
     this.solids = LEVEL.solids.map((s) => ({ ...s, left: s.x - s.w / 2, right: s.x + s.w / 2, bottom: s.y - s.h / 2, top: s.y + s.h / 2 }));
     this.hazards = LEVEL.hazards.map((h) => ({ ...h, left: h.x - h.w / 2, right: h.x + h.w / 2, bottom: h.y - h.h / 2, top: h.y + h.h / 2 }));
+    const bridge = LEVEL.progression.bridge;
+    this._bridgeSolid = {
+      ...bridge,
+      left: bridge.x - bridge.w / 2,
+      right: bridge.x + bridge.w / 2,
+      bottom: bridge.y - bridge.h / 2,
+      top: bridge.y + bridge.h / 2,
+    };
 
     this._buildTerrain(ctx, mats);
     this._buildHazards(ctx, mats);
     this._buildParallax(ctx, mats);
     this._buildForeground(ctx, mats);
     this._buildProps(ctx, mats);
+    this._buildProgression(mats);
     this._buildLanterns(ctx);
     this._buildMotes(ctx);
   }
@@ -271,6 +282,95 @@ export class WorldSystem {
     this.goalMesh = gate;
   }
 
+  _buildProgression(mats) {
+    const progression = LEVEL.progression;
+
+    const pickup = new THREE.Group();
+    pickup.name = 'dashPickup';
+    const dashMat = mats.solid('dashProgression', {
+      color: PALETTE.soul,
+      emissive: PALETTE.soul,
+      emissiveIntensity: 2.1,
+      roughness: 0.3,
+    });
+    const pickupCore = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.34, 0),
+      dashMat
+    );
+    pickupCore.scale.x = 1.25;
+    const dashShape = new THREE.Shape();
+    dashShape.moveTo(-0.72, -0.045);
+    dashShape.lineTo(0.02, 0);
+    dashShape.lineTo(-0.72, 0.045);
+    dashShape.closePath();
+    const dashShardGeo = new THREE.ShapeGeometry(dashShape);
+    pickup.add(pickupCore);
+    for (let i = 0; i < 3; i++) {
+      const shard = new THREE.Mesh(dashShardGeo, dashMat);
+      shard.position.set(-0.12 - i * 0.12, (i - 1) * 0.2, -0.02);
+      shard.scale.set(1 - i * 0.16, 1, 1);
+      pickup.add(shard);
+    }
+    pickup.position.set(progression.dashPickup.x, progression.dashPickup.y + 0.35, 0.45);
+    this.root.add(pickup);
+    this._disposables.push(pickupCore.geometry, dashShardGeo);
+    this._pickupMesh = pickup;
+
+    const trigger = new THREE.Group();
+    trigger.name = 'shortcutTrigger';
+    const triggerPost = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.11, 0.16, 1.5, 6),
+      mats.solid('shortcutPost', { color: 0x526862, roughness: 0.82 })
+    );
+    const triggerCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), dashMat);
+    triggerCore.scale.x = 1.3;
+    triggerCore.position.y = 0.58;
+    trigger.add(triggerPost, triggerCore);
+    for (const side of [-1, 1]) {
+      const shard = new THREE.Mesh(dashShardGeo, dashMat);
+      shard.position.set(side * 0.08, 0.58 + side * 0.17, 0);
+      shard.scale.set(0.62, 0.8, 1);
+      if (side > 0) shard.rotation.z = Math.PI;
+      trigger.add(shard);
+    }
+    trigger.position.set(progression.shortcutTrigger.x, progression.shortcutTrigger.y - 0.2, 0.35);
+    this.root.add(trigger);
+    this._disposables.push(triggerPost.geometry, triggerCore.geometry);
+    this._triggerMesh = trigger;
+
+    const bridge = progression.bridge;
+    const bridgeMat = mats.clone('rock');
+    bridgeMat.map.repeat.set(1, 1);
+    const bridgeRimMat = mats.solid('shortcutBridgeRim', { color: 0x7e9188, roughness: 0.86 });
+    const bridgeGroup = new THREE.Group();
+    const segmentCount = 6;
+    const segmentWidth = bridge.w / segmentCount;
+    const offsets = [-0.03, 0.02, -0.055, 0.01, -0.04, 0];
+    for (let i = 0; i < segmentCount; i++) {
+      const width = segmentWidth - 0.035;
+      const blockGeo = new THREE.BoxGeometry(width, bridge.h, 2.4);
+      this._worldUv(blockGeo, 0.45);
+      const block = new THREE.Mesh(blockGeo, bridgeMat);
+      block.position.set(-bridge.w / 2 + segmentWidth * (i + 0.5), offsets[i], 0);
+      block.rotation.z = (i % 2 === 0 ? -1 : 1) * 0.006;
+      block.castShadow = true;
+      block.receiveShadow = true;
+      const rimGeo = new THREE.BoxGeometry(width - 0.06, 0.09, 2.46);
+      const rim = new THREE.Mesh(rimGeo, bridgeRimMat);
+      rim.position.set(block.position.x, bridge.h / 2 + offsets[i] + 0.02, 0.03);
+      bridgeGroup.add(block, rim);
+      this._disposables.push(blockGeo, rimGeo);
+    }
+    bridgeGroup.position.set(bridge.x, bridge.y, -0.4);
+    bridgeGroup.name = 'shortcutBridge';
+    bridgeGroup.visible = false;
+    this.root.add(bridgeGroup);
+    this._disposables.push(bridgeMat);
+    this._bridgeMesh = bridgeGroup;
+
+    this._syncProgressionPresentation();
+  }
+
   _buildLanterns(ctx) {
     const render = ctx.get('render');
     this.lanterns = [];
@@ -355,6 +455,47 @@ export class WorldSystem {
 
   // ------------------------------------------------------------------ runtime
 
+  fixedUpdate(_h, ctx) {
+    const player = ctx.get('player');
+    const body = player.body;
+    const progression = LEVEL.progression;
+
+    if (!this.dashUnlocked && this._within(body, progression.dashPickup)) {
+      this.dashUnlocked = true;
+      this._syncProgressionPresentation();
+    }
+    if (this.dashUnlocked && !this.shortcutOpen && body.x >= progression.shortcutTrigger.x) {
+      this._setShortcutOpen(true);
+    }
+  }
+
+  _within(body, target) {
+    const dx = body.x - target.x;
+    const dy = body.y - target.y;
+    return dx * dx + dy * dy <= target.radius * target.radius;
+  }
+
+  hasAbility(name) {
+    if (name !== 'dash') return false;
+    const player = this.ctx?.peek('player');
+    return this.dashUnlocked || (player?.body.x ?? 0) > 90;
+  }
+
+  _setShortcutOpen(open) {
+    if (this.shortcutOpen === open) return;
+    this.shortcutOpen = open;
+    const bridgeIndex = this.solids.indexOf(this._bridgeSolid);
+    if (open && bridgeIndex < 0) this.solids.push(this._bridgeSolid);
+    if (!open && bridgeIndex >= 0) this.solids.splice(bridgeIndex, 1);
+    this._syncProgressionPresentation();
+  }
+
+  _syncProgressionPresentation() {
+    if (this._pickupMesh) this._pickupMesh.visible = !this.dashUnlocked;
+    if (this._triggerMesh) this._triggerMesh.visible = this.dashUnlocked;
+    if (this._bridgeMesh) this._bridgeMesh.visible = this.shortcutOpen;
+  }
+
   /** Presentation only — motes and lantern flicker never touch gameplay. */
   update(dt, ctx) {
     const t = ctx.time.elapsed;
@@ -384,14 +525,32 @@ export class WorldSystem {
 
   debugStage(name) {
     this._stage = name;
+    if (name === 'none') {
+      this.dashUnlocked = false;
+      this._setShortcutOpen(false);
+      this._syncProgressionPresentation();
+    } else if (name === 'dash') {
+      this.dashUnlocked = true;
+      this._syncProgressionPresentation();
+    } else if (name === 'shortcut') {
+      this.dashUnlocked = true;
+      this._setShortcutOpen(true);
+    }
   }
 
   snapshot() {
-    return { stage: this._stage };
+    return {
+      stage: this._stage,
+      dashUnlocked: this.dashUnlocked,
+      shortcutOpen: this.shortcutOpen,
+    };
   }
 
   reset() {
     this._stage = 'none';
+    this.dashUnlocked = false;
+    this._setShortcutOpen(false);
+    this._syncProgressionPresentation();
   }
 
   dispose() {

@@ -100,6 +100,7 @@ export const SHOTS = {
     cam: [13.4, 3.7, 6.6],
     look: [13.4, 3.5],
     fov: 34,
+    apply: (e) => e.ctx.peek('world')?.debugStage?.('dash'),
     press: ['dash'],
     settle: 8,
     doc: 'Dash. Afterimage trail, motion streak, stretched silhouette.',
@@ -130,6 +131,14 @@ export const SHOTS = {
     apply: (e) => e.ctx.peek('world')?.debugStage?.('hazard'),
     settle: 40,
     doc: 'Spike pit / hazard readability. Danger must be legible in one glance without a tutorial.',
+  },
+  shortcut: {
+    player: [59.5, 3],
+    cam: [52.2, 5.0, 18],
+    look: [52.2, 3.5],
+    apply: (e) => e.ctx.peek('world')?.debugStage?.('shortcut'),
+    settle: 5,
+    doc: 'Opened return shortcut. The new bridge must read as traversable across the formerly locked spike chasm.',
   },
 
   // ---- interface ----

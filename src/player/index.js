@@ -200,6 +200,7 @@ export class PlayerSystem {
   _dash(h, ctx) {
     const T = TUNING;
     if (!ctx.input.pressed('dash')) return;
+    if (!ctx.get('world').hasAbility('dash')) return;
     if (this.dashCooldown > 0 || this.dashTimer > 0 || this.inputLock > 0) return;
     this.dashTimer = T.dashSteps;
     this.dashCooldown = T.dashCooldownSteps + T.dashSteps;

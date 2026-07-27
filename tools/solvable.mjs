@@ -25,6 +25,7 @@ const args = parseArgs();
 const PORT = Number(args.port ?? 5173);
 const maxSteps = Number(args.maxSteps ?? 24000);
 const runs = Number(args.runs ?? 1);
+const REQUIRED_MILESTONES = ['dash-acquired', 'lock-crossed', 'shortcut-opened', 'bridge-traversed', 'shortcut-returned'];
 
 const server = await ensureServer(PORT);
 const { browser, backend, renderer } = await launchBrowser();
@@ -38,6 +39,12 @@ try {
       ({ maxSteps, verbose }) => window.__AUTOPILOT__({ maxSteps, verbose }),
       { maxSteps, verbose: !!args.verbose }
     );
+    const names = (res.milestones ?? []).map((m) => m.name);
+    const ordered = REQUIRED_MILESTONES.every((name, index) => names[index] === name);
+    if (res.ok && !ordered) {
+      res.ok = false;
+      res.reason = `missing progression milestone: ${REQUIRED_MILESTONES.find((name, index) => names[index] !== name)}`;
+    }
     out.runs.push(res);
     if (!res.ok) out.ok = false;
   }
@@ -47,7 +54,7 @@ try {
 
   const first = out.runs[0] ?? {};
   out.summary = out.ok
-    ? `goal reached at x=${first.goalX} in ${first.seconds}s of simulated time, ${first.deaths} deaths, ${first.hp} masks left`
+    ? `progression loop complete at x=${first.goalX} in ${first.seconds}s: ${first.milestones.map((m) => m.name).join(' → ')}, ${first.hp} masks left`
     : // maxX is the furthest column reached, which during a fall keeps climbing
       // while the bot drifts sideways through empty space — so always name the
       // place it actually stopped, or the summary reads as "nearly made it".

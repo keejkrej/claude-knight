@@ -46,9 +46,9 @@ const MAIN = {
     { x: 9, y: 1.5, w: 18, h: 2 }, //            0.0 .. 18.0
     { x: 27.4, y: 1.5, w: 13.2, h: 2 }, //      20.8 .. 34.0
     { x: 42.6, y: 1.5, w: 12.0, h: 2 }, //      36.6 .. 48.6
-    { x: 66.2, y: 1.5, w: 27.6, h: 2 }, //      52.4 .. 80.0
+    { x: 67.6, y: 1.5, w: 24.8, h: 2 }, //      55.2 .. 80.0
     // Pit floor under the spike gap, so a fall is survivable and readable.
-    { x: 50.5, y: -1.6, w: 3.8, h: 2 },
+    { x: 51.9, y: -1.6, w: 6.6, h: 2 },
     // Bounding walls.
     { x: -1, y: 9, w: 2, h: 20 },
     { x: 81, y: 9, w: 2, h: 20 },
@@ -63,7 +63,7 @@ const MAIN = {
   ],
   hazards: [
     // Spikes in the pit between the third and fourth floor segments.
-    { x: 50.5, y: 0.0, w: 3.8, h: 0.8, kind: 'spike', damage: 1 },
+    { x: 51.9, y: 0.0, w: 6.6, h: 0.8, kind: 'spike', damage: 1 },
   ],
   lanterns: [
     { x: 21.0, y: 5.2, intensity: 3.2, radius: 12 },
@@ -117,6 +117,11 @@ export const LEVEL = {
   hazards: [...MAIN.hazards, ...CHAMBER.hazards],
   lanterns: [...MAIN.lanterns, ...CHAMBER.lanterns],
   enemies: [...MAIN.enemies, ...CHAMBER.enemies],
+  progression: {
+    dashPickup: { x: 12.0, y: 3.0, radius: 1.15 },
+    shortcutTrigger: { x: 60.0, y: 3.0, radius: 2.5 },
+    bridge: { x: 51.9, y: 1.5, w: 6.6, h: 2.0 },
+  },
   /** Visual bounds of the playable art space; the chamber is never rendered. */
   bounds: { minX: -2, maxX: 82, minY: -4, maxY: 22 },
 };
