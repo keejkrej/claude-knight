@@ -146,7 +146,7 @@ export function buildClawde(materials) {
   // --- nail arc ------------------------------------------------------------
   // The slash FX. A thin ring segment that scales and fades across the active
   // window, so the swing has a shape the eye can follow rather than a flash.
-  const arcGeo = new THREE.RingGeometry(0.82, 1.35, 20, 1, -0.62, 1.24);
+  const arcGeo = new THREE.RingGeometry(0.88, 1.18, 20, 1, -0.62, 1.24);
   const arcMat = new THREE.MeshBasicMaterial({
     color: PALETTE.nail,
     transparent: true,
@@ -261,7 +261,7 @@ export function poseClawde(rig, s) {
   if (s.attackActive > 0) {
     rig.arc.visible = true;
     const k = s.attackActive; // 1 at the first active step, 0 at the last
-    rig.arcMat.opacity = k * 0.6;
+    rig.arcMat.opacity = k * 0.42;
     const sc = 0.7 + (1 - k) * 0.5;
     rig.arc.scale.setScalar(sc);
     rig.arc.rotation.z = s.attackDir === 'up' ? Math.PI / 2 : s.attackDir === 'down' ? -Math.PI / 2 : Math.PI;
