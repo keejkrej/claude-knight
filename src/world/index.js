@@ -662,6 +662,76 @@ export class WorldSystem {
       emissiveIntensity: 0.72,
       roughness: 0.3,
     });
+    // Give the ability room a singular landmark instead of leaving the pickup
+    // floating against the same cavern wallpaper as the corridor. The broken
+    // horseshoe sits behind the play plane and frames the shard without
+    // adding collision or competing with Clawde's silhouette.
+    const shrine = new THREE.Group();
+    shrine.name = 'dashShrine';
+    const shrineX = progression.dashPickup.x;
+    const shrineFloor = progression.dashPickup.y - 0.58;
+    const shrineSpring = shrineFloor + 0.92;
+
+    const shrineStone = mats.clone('rock');
+    shrineStone.color.setHex(0x87968f);
+    const shrineGeos = [];
+    // Only the left half of the old head survives. Individual voussoirs vary in
+    // size and angle, keeping the ruin low in movement close-ups and avoiding a
+    // perfect portal silhouette around the character.
+    const archRadiusX = 1.22;
+    const archRadiusY = 0.64;
+    for (const [i, theta] of [
+      Math.PI,
+      Math.PI * (5 / 6),
+      Math.PI * (2 / 3),
+    ].entries()) {
+      const voussoir = new THREE.BoxGeometry(0.72 - i * 0.025, 0.23 + (i % 2) * 0.025, 0.42);
+      voussoir.rotateZ(theta + Math.PI / 2 + (i % 2 ? 0.035 : -0.02));
+      voussoir.translate(
+        shrineX + Math.cos(theta) * archRadiusX,
+        shrineSpring + Math.sin(theta) * archRadiusY,
+        -1.52
+      );
+      shrineGeos.push(voussoir);
+    }
+    for (const side of [-1, 1]) {
+      const uprightHeight = side < 0 ? 0.96 : 0.5;
+      const upright = new THREE.BoxGeometry(0.3, uprightHeight, 0.42);
+      upright.rotateZ(side * 0.045);
+      upright.translate(
+        shrineX + side * (side < 0 ? archRadiusX : 1.12),
+        shrineFloor + uprightHeight / 2,
+        -1.52
+      );
+      shrineGeos.push(upright);
+      const foot = new THREE.DodecahedronGeometry(side < 0 ? 0.34 : 0.29, 0);
+      foot.scale(1.15, 0.55, 0.85);
+      foot.rotateZ(side * 0.12);
+      foot.translate(shrineX + side * 1.18, shrineFloor + 0.08, -1.5);
+      shrineGeos.push(foot);
+    }
+    // The fallen right-hand block explains the truncated pier and turns the
+    // missing half into visible damage rather than a floating mesh gap.
+    const scar = new THREE.DodecahedronGeometry(0.22, 0);
+    scar.scale(1.25, 0.62, 0.72);
+    scar.rotateZ(-0.34);
+    scar.translate(shrineX + 0.77, shrineFloor + 0.13, -1.47);
+    shrineGeos.push(scar);
+    const shrineMergeGeos = shrineGeos.map((geo) => {
+      if (!geo.index) return geo;
+      const unindexed = geo.toNonIndexed();
+      geo.dispose();
+      return unindexed;
+    });
+    const shrineMerged = mergeGeometries(shrineMergeGeos, false);
+    for (const geo of shrineMergeGeos) geo.dispose();
+    const shrineMesh = new THREE.Mesh(shrineMerged, shrineStone);
+    shrineMesh.castShadow = true;
+    shrineMesh.receiveShadow = true;
+    shrine.add(shrineMesh);
+    this.root.add(shrine);
+    this._disposables.push(shrineMerged, shrineStone);
+
     const pickupCore = new THREE.Mesh(
       new THREE.OctahedronGeometry(0.29, 0),
       dashMat
