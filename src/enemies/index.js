@@ -97,6 +97,29 @@ function buildHusk(materials, type = 'husk') {
   beak.position.set(0.43, 0.17, 0.035);
   beak.castShadow = true;
 
+  // One tall brow plate separates the head from the similarly sized abdomen
+  // even when the legs and surface contact disappear into a wide shot.
+  const browGeo = new THREE.ConeGeometry(0.095, 0.34, 5);
+  const brow = new THREE.Mesh(browGeo, maskMat);
+  brow.position.set(0.29, 0.46, 0.025);
+  brow.rotation.z = -0.16;
+  brow.castShadow = true;
+
+  // A forked pair of mask mandibles gives the tiny side-on read a clear face
+  // and attack direction. The old single cone collapsed into the pale mask at
+  // gameplay distance, leaving the whole creature looking like a rounded prop.
+  const mandibles = new THREE.Group();
+  for (const side of [-1, 1]) {
+    const mandibleGeo = new THREE.ConeGeometry(0.072, 0.46, 5);
+    mandibleGeo.rotateZ(-Math.PI / 2);
+    const mandible = new THREE.Mesh(mandibleGeo, maskMat);
+    mandible.position.set(0.57, 0.17 + side * 0.12, 0.025);
+    mandible.rotation.z = side * 0.42;
+    mandible.castShadow = true;
+    mandibles.add(mandible);
+    geos.push(mandibleGeo);
+  }
+
   const eyes = new THREE.Group();
   for (const s of [-1, 1]) {
     const eGeo = new THREE.SphereGeometry(leaper ? 0.045 : 0.038, 8, 6);
@@ -163,11 +186,15 @@ function buildHusk(materials, type = 'husk') {
         g.add(leg);
         legs.push(leg);
       } else {
-        const legGeo = new THREE.CapsuleGeometry(0.045, 0.28, 3, 6);
-        legGeo.translate(0, -(0.28 / 2 + 0.01), 0);
+        // One bold near-side pair survives the ledge value at wide scale.
+        // Four hairline legs previously overlapped into the platform and made
+        // the walker read as an oval prop regardless of its authored mask.
+        if (side < 0) continue;
+        const legGeo = new THREE.CapsuleGeometry(0.072, 0.34, 3, 6);
+        legGeo.translate(0, -(0.34 / 2 + 0.01), 0);
         const leg = new THREE.Mesh(legGeo, darkMat);
-        leg.position.set(-0.15 + pair * 0.3, -0.2, side * 0.15);
-        leg.rotation.z = pair === 0 ? -0.42 : 0.36;
+        leg.position.set(-0.17 + pair * 0.35, -0.18, side * 0.18);
+        leg.rotation.z = pair === 0 ? -0.5 : 0.44;
         leg.rotation.x = side * 0.28;
         leg.castShadow = true;
         g.add(leg);
@@ -177,8 +204,8 @@ function buildHusk(materials, type = 'husk') {
     }
   }
 
-  geos.push(bodyGeo, carapaceGeo, maskGeo, beakGeo);
-  g.add(body, abdomen, carapace, mask, beak, eyes, spines);
+  geos.push(bodyGeo, carapaceGeo, maskGeo, beakGeo, browGeo);
+  g.add(body, abdomen, carapace, mask, beak, brow, mandibles, eyes, spines);
 
   // A whole-silhouette flash makes a connected nail unmistakable at gameplay
   // scale. It is a clone of the authored creature, not a generic sphere, so the
