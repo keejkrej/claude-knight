@@ -362,23 +362,27 @@ export class WorldSystem {
       const geos = [];
       const facetGeos = [];
       const span = LEVEL.bounds.maxX - LEVEL.bounds.minX + 60;
-      const clusterCount = 12 + Math.round(t * 4);
+      // Slightly wider spacing leaves legible windows through to the deeper
+      // planes. The old 12–16 clusters filled every view with similarly
+      // vertical teeth even though each individual outline was irregular.
+      const clusterCount = 10 + Math.round(t * 3);
 
       for (let cluster = 0; cluster < clusterCount; cluster++) {
         const centre = LEVEL.bounds.minX - 30 + ((cluster + rng.range(0.18, 0.82)) / clusterCount) * span;
         const members = 2 + Math.floor(rng.float() * 3);
-        const clusterWidth = rng.range(4, 8) * scale;
+        const clusterWidth = rng.range(4.5, 8.5) * scale;
         for (let n = 0; n < members; n++) {
           const x = centre + rng.range(-0.5, 0.5) * clusterWidth;
-        // Alternate columns rising from below and stalactites hanging down. Each
-        // outline wanders and tapers through several shoulders; a primitive
-        // cylinder leaves a flat cap and two ruler-straight sides, which reads
-        // as a row of boxes as soon as fog flattens its shaded faces.
+          // Alternate floor and ceiling growth, but give each profile a
+          // coherent bend and a small rotation. Fog preserves that large-scale
+          // gesture where small edge jitter disappears.
           const up = rng.float() > 0.42;
-          const w = rng.range(1.6, 3.8) * scale;
-          const h = rng.range(5, 14) * scale;
+          const angle = rng.range(-0.2, 0.2);
+          const w = rng.range(1.7, 4.0) * scale;
+          const h = rng.range(4.8, 12.5) * scale;
           const g = this._caveSpireGeometry(w, h, rng);
           if (!up) g.rotateZ(Math.PI);
+          g.rotateZ(up ? angle : -angle);
           g.translate(x, up ? -3 : 24, 0);
           geos.push(g);
           if (i === 0) {
@@ -389,6 +393,7 @@ export class WorldSystem {
               ((cluster * 3 + n * 5) % 7) / 6
             );
             if (!up) facet.rotateZ(Math.PI);
+            facet.rotateZ(up ? angle : -angle);
             facet.translate(x, up ? -3 : 24, 0);
             facetGeos.push(facet);
           }
@@ -432,16 +437,18 @@ export class WorldSystem {
     const halfWidths = new Float32Array(steps + 1);
     centres[0] = rng.range(-0.08, 0.08) * width;
     halfWidths[0] = width * rng.range(0.42, 0.56);
+    const bend = rng.range(-0.3, 0.3) * width;
 
     for (let i = 1; i < steps; i++) {
       const t = i / steps;
-      centres[i] = centres[i - 1] + rng.range(-0.13, 0.13) * width;
-      const taper = 1 - t * rng.range(0.45, 0.72);
+      const curvedLean = bend * (t * t * (3 - 2 * t));
+      centres[i] = curvedLean + rng.range(-0.075, 0.075) * width;
+      const taper = 1 - t * rng.range(0.5, 0.76);
       const shoulder = rng.range(0.72, 1.12);
-      halfWidths[i] = Math.max(width * 0.12, width * 0.5 * taper * shoulder);
+      halfWidths[i] = Math.max(width * 0.1, width * 0.5 * taper * shoulder);
     }
-    centres[steps] = centres[steps - 1] + rng.range(-0.16, 0.16) * width;
-    halfWidths[steps] = rng.float() > 0.55 ? 0 : width * rng.range(0.04, 0.12);
+    centres[steps] = bend + rng.range(-0.04, 0.04) * width;
+    halfWidths[steps] = 0;
 
     const shape = new THREE.Shape();
     shape.moveTo(centres[0] - halfWidths[0], 0);
