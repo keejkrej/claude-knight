@@ -36,15 +36,17 @@ export class UiSystem {
       .ck-hud { position:absolute; top:22px; left:26px; display:flex; flex-direction:column;
                 font:500 13px/1.3 ui-monospace, "SF Mono", Menlo, monospace; letter-spacing:.14em;
                 color:${hex(PALETTE.soul)}; text-transform:uppercase; }
-      .ck-masks { display:flex; gap:5px; padding:8px 8px 6px;
-                  background:linear-gradient(180deg, rgba(14,29,39,.82), rgba(5,12,18,.72));
-                  border:1px solid rgba(127,167,189,.34); border-radius:13px 8px 13px 8px;
-                  box-shadow:0 2px 8px rgba(0,0,0,.42), inset 0 1px rgba(210,238,248,.09); }
+      .ck-masks { display:flex; gap:7px; padding:8px 9px 7px;
+                  background:linear-gradient(180deg, rgba(34,25,19,.92), rgba(12,12,13,.88));
+                  border:1px solid rgba(201,151,89,.48);
+                  clip-path:polygon(0 5px, 5px 0, calc(100% - 9px) 0, 100% 7px,
+                                    calc(100% - 3px) 100%, 4px 100%, 0 calc(100% - 5px));
+                  box-shadow:0 2px 8px rgba(0,0,0,.62), inset 0 1px rgba(255,205,137,.12); }
       .ck-mask { position:relative; width:26px; height:22px; box-sizing:border-box;
                  border-radius:55% 55% 43% 43% / 64% 64% 38% 38%;
-                 border:1px solid rgba(220,243,252,.52);
+                 border:1px solid rgba(205,235,246,.68);
                  background:radial-gradient(circle at 34% 30%, ${hex(PALETTE.soul)}, #7fa7bd 62%, #26485e 100%);
-                 box-shadow:0 0 6px rgba(190,230,255,.38), inset 0 0 4px rgba(255,255,255,.52);
+                 box-shadow:0 0 3px rgba(190,230,255,.26), inset 0 0 3px rgba(255,255,255,.48);
                  transition:opacity .16s ease, transform .16s ease; }
       .ck-mask::before { content:""; position:absolute; width:4px; height:4px; left:5px; top:-4px;
                          border-radius:50%; background:#d9f1fb;
@@ -53,11 +55,11 @@ export class UiSystem {
       .ck-mask::after { content:""; position:absolute; width:6px; height:3px; left:9px; bottom:-1px;
                         border-radius:50% 50% 0 0; background:#0a1219; }
       .ck-mask.spent { opacity:1; transform:none;
-                       border-color:rgba(127,167,189,.78);
-                       box-shadow:inset 0 0 0 2px rgba(80,111,128,.32), inset 0 0 6px rgba(0,0,0,.72);
-                       background:radial-gradient(circle at 40% 35%, #496675, #1b303b 72%); }
-      .ck-mask.spent::before { background:#587787;
-                               box-shadow:12px 0 0 #587787; }
+                       border-color:rgba(157,193,207,.92);
+                       box-shadow:inset 0 0 0 1px rgba(102,139,155,.6), inset 0 0 6px rgba(0,0,0,.8);
+                       background:radial-gradient(circle at 40% 35%, #314b58, #101d24 74%); }
+      .ck-mask.spent::before { background:#83a4b2;
+                               box-shadow:12px 0 0 #83a4b2; }
       .ck-flash { position:absolute; inset:0; background:${hex(PALETTE.damage)}; opacity:0;
                   transition:opacity .09s ease-out; mix-blend-mode:screen; }
       .ck-complete { position:absolute; inset:0; display:none;
