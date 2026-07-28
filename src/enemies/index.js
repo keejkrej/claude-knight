@@ -120,14 +120,23 @@ function buildHusk(materials, type = 'husk') {
     geos.push(mandibleGeo);
   }
 
+  // A single broad socket survives the gameplay camera as a face-sized value
+  // break. Paired bead eyes collapsed below a pixel and left the pale mask
+  // reading as an inanimate capsule; the restrained near-side eye now sits
+  // inside one unmistakable dark facial plane.
   const eyes = new THREE.Group();
-  for (const s of [-1, 1]) {
-    const eGeo = new THREE.SphereGeometry(leaper ? 0.045 : 0.038, 8, 6);
-    const e = new THREE.Mesh(eGeo, leaperEyeMat);
-    e.position.set(leaper ? 0.37 : 0.34, leaper ? 0.245 : 0.28, s * 0.085);
-    eyes.add(e);
-    geos.push(eGeo);
-  }
+  const socketGeo = new THREE.DodecahedronGeometry(0.12, 0);
+  socketGeo.scale(1.3, 0.72, 0.24);
+  const socket = new THREE.Mesh(socketGeo, darkMat);
+  socket.position.set(leaper ? 0.36 : 0.33, leaper ? 0.25 : 0.28, 0.125);
+  eyes.add(socket);
+  geos.push(socketGeo);
+
+  const eyeGeo = new THREE.SphereGeometry(leaper ? 0.036 : 0.027, 8, 6);
+  const eye = new THREE.Mesh(eyeGeo, leaper ? leaperEyeMat : maskMat);
+  eye.position.set(leaper ? 0.385 : 0.355, leaper ? 0.26 : 0.29, 0.16);
+  eyes.add(eye);
+  geos.push(eyeGeo);
 
   let jaw = null;
   if (leaper) {
