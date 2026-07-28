@@ -723,27 +723,66 @@ export class WorldSystem {
     this.root.add(left, right);
     this._foregroundEdges = [left, right];
 
-    // Asymmetric shelves attached to the upper corners suggest a ceiling
-    // beyond the lens without turning the whole top edge into letterboxing.
-    const cornerShape = new THREE.Shape();
-    cornerShape.moveTo(-0.6, 3.2);
-    cornerShape.lineTo(4.2, 3.2);
-    cornerShape.lineTo(4.0, 2.45);
-    cornerShape.lineTo(3.35, 2.18);
-    cornerShape.lineTo(2.95, 1.48);
-    cornerShape.lineTo(2.25, 1.78);
-    cornerShape.lineTo(1.55, 0.72);
-    cornerShape.lineTo(0.95, 1.42);
-    cornerShape.lineTo(0.2, 1.08);
-    cornerShape.lineTo(-0.6, 1.72);
-    cornerShape.closePath();
-    const leftCornerGeo = new THREE.ShapeGeometry(cornerShape);
-    const rightCornerGeo = leftCornerGeo.clone();
+    // Thin, unequal root clusters enter from the upper corners. Each limb is a
+    // tapered jointed strip rather than a filled shelf: the hooked tips imply a
+    // ceiling just beyond the lens while leaving a broad, uninterrupted opening
+    // over the play space. Merge each cluster so this remains two draw calls.
+    const branchGeometry = (points, widths) => {
+      const leftEdge = [];
+      const rightEdge = [];
+      for (let i = 0; i < points.length; i++) {
+        const before = points[Math.max(0, i - 1)];
+        const after = points[Math.min(points.length - 1, i + 1)];
+        const dx = after[0] - before[0];
+        const dy = after[1] - before[1];
+        const inverseLength = 1 / Math.max(0.001, Math.hypot(dx, dy));
+        const nx = -dy * inverseLength;
+        const ny = dx * inverseLength;
+        leftEdge.push([points[i][0] + nx * widths[i], points[i][1] + ny * widths[i]]);
+        rightEdge.push([points[i][0] - nx * widths[i], points[i][1] - ny * widths[i]]);
+      }
+      const shape = new THREE.Shape();
+      shape.moveTo(leftEdge[0][0], leftEdge[0][1]);
+      for (let i = 1; i < leftEdge.length; i++) shape.lineTo(leftEdge[i][0], leftEdge[i][1]);
+      for (let i = rightEdge.length - 1; i >= 0; i--) shape.lineTo(rightEdge[i][0], rightEdge[i][1]);
+      shape.closePath();
+      return new THREE.ShapeGeometry(shape);
+    };
+    const mergeBranches = (branches) => {
+      const geos = branches.map(({ points, widths }) => branchGeometry(points, widths));
+      const merged = mergeGeometries(geos, false);
+      for (const geo of geos) geo.dispose();
+      return merged;
+    };
+    const leftCornerGeo = mergeBranches([
+      {
+        points: [[-0.5, 3.28], [0.35, 3.04], [1.22, 2.58], [1.96, 1.96], [2.44, 1.18], [2.24, 0.7]],
+        widths: [0.42, 0.34, 0.27, 0.2, 0.13, 0.025],
+      },
+      {
+        points: [[-0.42, 3.18], [0.5, 2.86], [1.46, 2.86], [2.32, 2.54], [3.08, 2.0], [3.24, 1.5], [3.0, 1.24]],
+        widths: [0.34, 0.29, 0.23, 0.17, 0.12, 0.075, 0.02],
+      },
+      {
+        points: [[-0.28, 3.1], [0.38, 2.7], [0.86, 2.08], [1.0, 1.5]],
+        widths: [0.27, 0.2, 0.11, 0.018],
+      },
+    ]);
+    const rightCornerGeo = mergeBranches([
+      {
+        points: [[-0.5, 3.26], [0.42, 3.0], [1.34, 2.5], [2.08, 1.86], [2.72, 1.42], [3.18, 1.34], [3.38, 1.64]],
+        widths: [0.4, 0.32, 0.24, 0.17, 0.11, 0.06, 0.02],
+      },
+      {
+        points: [[-0.34, 3.16], [0.44, 2.74], [1.1, 2.14], [1.38, 1.5], [1.28, 1.08]],
+        widths: [0.3, 0.23, 0.15, 0.08, 0.018],
+      },
+    ]);
     const leftCorner = new THREE.Mesh(leftCornerGeo, foregroundMat);
     const rightCorner = new THREE.Mesh(rightCornerGeo, foregroundMat);
     leftCorner.position.z = rightCorner.position.z = 5.7;
-    leftCorner.scale.set(0.48, 0.68, 1);
-    rightCorner.scale.set(-0.48, 0.68, 1);
+    leftCorner.scale.set(0.62, 0.72, 1);
+    rightCorner.scale.set(-0.56, 0.72, 1);
     leftCorner.renderOrder = rightCorner.renderOrder = 102;
     leftCorner.name = 'foregroundLeftCorner';
     rightCorner.name = 'foregroundRightCorner';
