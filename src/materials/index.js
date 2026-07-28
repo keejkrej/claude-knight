@@ -33,8 +33,9 @@ export class MaterialSystem {
       light: PALETTE.rockLight,
       accent: PALETTE.rockMoss,
       accentAmount: 0.38,
+      albedoContrast: 0.46,
       roughBase: 0.86,
-      normalScale: 1.5,
+      normalScale: 0.85,
       aniso,
       height: (x, y) => {
         const r = ridged(x * 3, y * 3, { octaves: 5, period: 8, seed: 11 });
@@ -50,8 +51,9 @@ export class MaterialSystem {
       light: PALETTE.rockMid,
       accent: PALETTE.rockMoss,
       accentAmount: 0.1,
+      albedoContrast: 0.52,
       roughBase: 0.92,
-      normalScale: 1.2,
+      normalScale: 0.8,
       aniso,
       height: (x, y) => ridged(x * 2.2, y * 2.2, { octaves: 5, period: 8, seed: 77 }) * 0.8 + fbm(x * 11, y * 11, { octaves: 3, period: 32, seed: 5 }) * 0.2,
     });
@@ -211,7 +213,7 @@ export class MaterialSystem {
     for (let y = 0; y < size; y++) {
       for (let x = 0; x < size; x++) {
         const i = y * size + x;
-        const h = height[i];
+        const h = 0.5 + (height[i] - 0.5) * (opts.albedoContrast ?? 1);
         // Two-segment ramp so mid-tones get the most range, like a real surface.
         let r, g, b;
         if (h < 0.5) {
