@@ -18,9 +18,12 @@ export const GradeShader = {
     uAberration: { value: 0.0016 },
     uShadowTint: { value: new THREE.Vector3(...rgb(PALETTE.fill)) },
     uHighlightTint: { value: new THREE.Vector3(...rgb(PALETTE.key)) },
+    // Dark atmospheric planes need neutral value after the cool split. The
+    // previous saturation boost amplified blue after contrast clipped the red
+    // channel, collapsing every depth value into the same saturated navy.
     uSplit: { value: 0.16 },
     uContrast: { value: 1.06 },
-    uSaturation: { value: 1.04 },
+    uSaturation: { value: 0.88 },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
