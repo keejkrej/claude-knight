@@ -475,6 +475,7 @@ export class PlayerSystem {
   dispose() {
     this._offCheckpoint?.();
     for (const g of this.rig?._geos ?? []) g.dispose();
+    for (const m of this.rig?._materials ?? []) m.dispose();
     this.rig?.root.removeFromParent();
   }
 }

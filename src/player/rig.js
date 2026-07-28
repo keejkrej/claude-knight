@@ -143,6 +143,29 @@ export function buildClawde(materials) {
     }
   }
 
+  // --- dash afterimages ----------------------------------------------------
+  // Two close shell smears hint at Clawde's previous positions without
+  // duplicating his eyes, claws, or legs into anatomical clutter.
+  const dashEchoes = [];
+  const dashEchoMats = [];
+  for (const opacity of [0.09, 0.035]) {
+    const mat = new THREE.MeshBasicMaterial({
+      color: PALETTE.crabShell,
+      transparent: true,
+      opacity,
+      depthWrite: false,
+      fog: false,
+    });
+    const echo = new THREE.Mesh(shellGeo, mat);
+    echo.name = `clawde.dashEcho.${dashEchoes.length}`;
+    echo.castShadow = false;
+    echo.receiveShadow = false;
+    echo.visible = false;
+    root.add(echo);
+    dashEchoMats.push(mat);
+    dashEchoes.push(echo);
+  }
+
   // --- nail arc ------------------------------------------------------------
   // The slash FX. A thin ring segment that scales and fades across the active
   // window, so the swing has a shape the eye can follow rather than a flash.
@@ -161,7 +184,21 @@ export function buildClawde(materials) {
   arc.visible = false;
   root.add(arc);
 
-  return { root, body, shell, rim, belly, eyes, claws, legs, arc, arcMat, _geos: [shellGeo, rimGeo, bellyGeo, arcGeo] };
+  return {
+    root,
+    body,
+    shell,
+    rim,
+    belly,
+    eyes,
+    claws,
+    legs,
+    dashEchoes,
+    arc,
+    arcMat,
+    _geos: [shellGeo, rimGeo, bellyGeo, arcGeo],
+    _materials: dashEchoMats,
+  };
 }
 
 /**
@@ -181,7 +218,7 @@ export function poseClawde(rig, s) {
 
   // --- squash and stretch, volume conserving -------------------------------
   let sy = 1;
-  if (s.state === 'dash') sy = 0.82;
+  if (s.state === 'dash') sy = 0.72;
   else if (!s.grounded) sy = 1 + Math.max(-0.16, Math.min(0.2, s.vy * 0.012));
   else if (s.landImpact > 0) sy = 1 - Math.min(0.28, s.landImpact * 0.02);
   const sxz = 1 / Math.sqrt(sy);
@@ -193,7 +230,7 @@ export function poseClawde(rig, s) {
   body.position.y = breathe + (s.grounded ? 0 : 0.02);
 
   // Lean into travel; lean back hard during a dash.
-  const lean = s.state === 'dash' ? 0.34 : speedN * 0.2;
+  const lean = s.state === 'dash' ? 0.2 : speedN * 0.2;
   body.rotation.z = -lean * Math.sign(s.vx || s.facing) * s.facing;
 
   // --- legs ----------------------------------------------------------------
@@ -201,7 +238,10 @@ export function poseClawde(rig, s) {
   for (const leg of rig.legs) {
     let swing;
     let lift;
-    if (s.grounded && speed > 0.3) {
+    if (s.state === 'dash') {
+      swing = -0.55;
+      lift = 0.65;
+    } else if (s.grounded && speed > 0.3) {
       const p = cycle + leg.phase;
       swing = Math.sin(p) * 0.5 * speedN;
       lift = Math.max(0, Math.cos(p)) * 0.42 * speedN;
@@ -214,8 +254,8 @@ export function poseClawde(rig, s) {
       lift = 0.06;
     }
     leg.hip.rotation.x = swing * leg.side;
-    leg.hip.rotation.z = leg.side * (0.5 + lift * 0.4);
-    leg.knee.rotation.z = -leg.side * (0.7 + lift);
+    leg.hip.rotation.z = s.state === 'dash' ? -0.9 : leg.side * (0.5 + lift * 0.4);
+    leg.knee.rotation.z = s.state === 'dash' ? -0.35 : -leg.side * (0.7 + lift);
   }
 
   // --- claws ---------------------------------------------------------------
@@ -225,6 +265,7 @@ export function poseClawde(rig, s) {
     let armZ = -0.15 + Math.sin(t * 1.7 + (lead ? 0 : 1.4)) * 0.06;
     let armX = 0;
     let gape = 0.12 + Math.sin(t * 2.3 + (lead ? 0.5 : 2.0)) * 0.05;
+    claw.arm.scale.setScalar(1);
 
     if (atk > 0 && lead) {
       // Anticipation back, then a fast arc through, then a slow settle.
@@ -236,7 +277,8 @@ export function poseClawde(rig, s) {
       if (s.attackDir === 'up') armX = -strike * 1.2;
       if (s.attackDir === 'down') armX = strike * 1.2;
     } else if (s.state === 'dash') {
-      armZ = -0.9;
+      armZ = lead ? 0.02 : 0.55;
+      claw.arm.scale.setScalar(lead ? 1.2 : 0.65);
       gape = 0.05;
     } else if (!s.grounded) {
       armZ = -0.15 - 0.35;
@@ -253,8 +295,18 @@ export function poseClawde(rig, s) {
   for (let i = 0; i < rig.eyes.length; i++) {
     const e = rig.eyes[i];
     const lag = -s.vx * 0.035 + Math.sin(t * 1.9 + i * 2.4) * 0.05;
-    e.rotation.z = Math.max(-0.7, Math.min(0.7, lag));
+    e.rotation.z = s.state === 'dash' ? 0.62 : Math.max(-0.7, Math.min(0.7, lag));
     e.rotation.x = Math.max(-0.5, Math.min(0.5, -s.vy * 0.012));
+  }
+
+  // --- dash afterimages ----------------------------------------------------
+  for (let i = 0; i < rig.dashEchoes.length; i++) {
+    const echo = rig.dashEchoes[i];
+    echo.visible = s.state === 'dash';
+    echo.position.copy(body.position);
+    echo.position.x -= i === 0 ? 0.88 : 1.5;
+    echo.rotation.copy(body.rotation);
+    echo.scale.copy(body.scale).multiplyScalar(i === 0 ? 0.64 : 0.42);
   }
 
   // --- nail arc ------------------------------------------------------------
@@ -274,8 +326,7 @@ export function poseClawde(rig, s) {
   // Never remove Clawde from the frame: near a ledge, invisible knockback turns
   // a readable mistake into a blind fall. Pulse his silhouette instead, while
   // the damage overlay and hurt particles carry the colour flash.
-  const dashBlink = flashing && s.state === 'dash';
-  root.visible = !dashBlink;
-  root.scale.y = flashing && !dashBlink ? 0.88 : 1;
-  root.scale.z = flashing && !dashBlink ? 1.06 : 1;
+  root.visible = true;
+  root.scale.y = flashing ? 0.88 : 1;
+  root.scale.z = flashing ? 1.06 : 1;
 }
