@@ -107,21 +107,28 @@ export class UiSystem {
                               font:600 11px/1.2 ui-serif, Georgia, serif;
                               letter-spacing:.25em; color:rgba(255,213,158,.78); }
       .ck-intro { position:absolute; left:26px; top:82px; display:none;
-                  width:min(410px, 42vw); padding:14px 20px 13px; text-align:left;
-                  color:rgba(210,238,248,.94); text-transform:uppercase;
-                  border-left:2px solid rgba(127,167,189,.42);
-                  background:linear-gradient(90deg, rgba(5,12,18,.88),
-                             rgba(5,12,18,.62) 72%, transparent);
-                  text-shadow:0 2px 6px rgba(0,0,0,.96), 0 0 12px rgba(127,167,189,.22); }
+                  width:min(356px, 38vw); padding:10px 17px 11px; text-align:left;
+                  color:rgba(198,224,236,.86); text-transform:uppercase;
+                  background:
+                    linear-gradient(90deg, rgba(201,151,89,.42), rgba(201,151,89,.08) 72%, transparent)
+                      left top / 88% 1px no-repeat,
+                    linear-gradient(90deg, rgba(201,151,89,.32), rgba(201,151,89,.06) 66%, transparent)
+                      left bottom / 76% 1px no-repeat,
+                    linear-gradient(100deg, rgba(13,16,17,.8),
+                      rgba(12,18,20,.56) 72%, rgba(12,18,20,.08) 94%);
+                  clip-path:polygon(0 5px, 5px 0, 91% 0, 100% 12px,
+                                    94% 100%, 3px 100%, 0 calc(100% - 4px));
+                  box-shadow:inset 2px 0 rgba(201,151,89,.48);
+                  text-shadow:0 2px 5px rgba(0,0,0,.96); }
       .ck-intro.shown { display:block; }
-      .ck-intro-goal { font:700 17px/1.25 ui-serif, Georgia, serif;
-                       letter-spacing:.13em; color:#e7f6ff; }
-      .ck-intro-controls { display:grid; gap:4px; margin-top:9px; }
-      .ck-intro-control { display:grid; grid-template-columns:74px 1fr; align-items:baseline; }
-      .ck-intro-action { font:600 12px/1.3 ui-serif, Georgia, serif;
-                         letter-spacing:.15em; color:rgba(247,196,127,.88); }
-      .ck-intro-keys { font:650 14px/1.3 ui-monospace, "SF Mono", Menlo, monospace;
-                       letter-spacing:.035em; color:rgba(215,239,252,.92); white-space:nowrap; }
+      .ck-intro-goal { font:650 15px/1.2 ui-serif, Georgia, serif;
+                       letter-spacing:.12em; color:rgba(222,239,246,.94); }
+      .ck-intro-controls { display:grid; gap:3px; margin-top:7px; }
+      .ck-intro-control { display:grid; grid-template-columns:66px 1fr; align-items:baseline; }
+      .ck-intro-action { font:700 12px/1.25 ui-serif, Georgia, serif;
+                         letter-spacing:.08em; color:rgba(239,190,126,.94); }
+      .ck-intro-keys { font:650 14px/1.25 ui-monospace, "SF Mono", Menlo, monospace;
+                       letter-spacing:.01em; color:rgba(218,238,246,.96); white-space:nowrap; }
     `;
     // CSS transitions advance on the wall clock, which lockstep does not control.
     // The shutter lands on an exact simulation step but at an arbitrary point on
