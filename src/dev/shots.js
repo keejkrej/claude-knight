@@ -116,6 +116,15 @@ export const SHOTS = {
     settle: 6,
     doc: 'Nail connecting with a husk. Impact spark, hitstop pose, knockback, damage read. Every hit must have visible weight.',
   },
+  husk: {
+    player: [38.4, 3],
+    cam: [39.5, 3.9, 7.0],
+    look: [39.5, 3.7],
+    fov: 32,
+    apply: (e) => e.ctx.peek('enemies')?.debugStage?.('husk'),
+    settle: 20,
+    doc: 'Regular husk beside Clawde at gameplay-readable scale. Judge its creature silhouette, clear facing, facial plane, grounded foot contact, and distinction from both the long-legged leaper and a generic gray capsule.',
+  },
   leaper: {
     player: [38.4, 3],
     cam: [40.0, 4.0, 8.5],

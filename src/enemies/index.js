@@ -570,6 +570,31 @@ export class EnemySystem {
       e.facing = -1;
       e.leapCharge = Math.round(HUSK.leapChargeSteps * 0.72);
       e.state = 'crouch';
+    } else if (name === 'husk') {
+      for (const other of this.entities) other.reset();
+      const e = this.entities.find((other) => other.def.type === 'husk' && !other.def.inert);
+      if (!e) return;
+      for (const other of this.entities) {
+        if (other === e) continue;
+        other.dead = true;
+        other.rig.root.visible = false;
+      }
+      // Hold one production husk in a readable patrol stance beside Clawde.
+      // Inert routes it through normal gravity/grounding without allowing the
+      // screenshot's settle frames to trigger aggro, contact damage, or drift.
+      e.body.x = this.player.body.x + 2.15;
+      e.body.y = this.player.body.y;
+      e.body.vx = 0;
+      e.body.vy = 0;
+      e._prevX = e.body.x;
+      e._prevY = e.body.y;
+      e.inert = true;
+      e.aggro = false;
+      e.alert = 0;
+      e.stagger = 0;
+      e.facing = -1;
+      e.state = 'inert';
+      e.gait = 0.65;
     } else if (name === 'none') {
       for (const e of this.entities) e.reset();
     }
